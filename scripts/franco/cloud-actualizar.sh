@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Rearma la imagen del servidor OpenPencil Cloud desde este fork (openpencil-cloud:franco) y
-# reinicia solo el servicio `openpencil` del servidor de prueba en .franco/cloud/. Los datos
-# viven en volúmenes de Docker y no se tocan: nunca `down -v`.
+# reinicia el servicio `openpencil` (y SeaweedFS, que usa su red) del servidor de prueba en
+# .franco/cloud/. Los datos viven en volúmenes de Docker y no se tocan: nunca `down -v`.
 # Uso: scripts/franco/cloud-actualizar.sh
 set -euo pipefail
 
@@ -32,6 +32,9 @@ docker build -f "$tmp/Dockerfile" -t openpencil-cloud:franco .
 
 cd "$cloud"
 docker compose --env-file .env up -d openpencil
+# SeaweedFS usa la red del contenedor de openpencil (network_mode: service:openpencil): al
+# recrearse openpencil queda sin red, así que se recrea también. Sus datos están en el volumen.
+docker compose --env-file .env up -d --force-recreate --no-deps seaweedfs
 
 echo "Esperando a que responda $url ..."
 for _ in $(seq 1 60); do
