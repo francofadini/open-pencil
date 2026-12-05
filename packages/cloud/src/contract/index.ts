@@ -332,6 +332,7 @@ export {
 export { CLOUD_PORTAL_COMMUNITY_PAGES, CLOUD_PORTAL_PAGE_ROOTS, isCloudPortalPage } from './portal'
 export * from './versions'
 export * from './libraries'
+export * from './skills'
 export * from './comments'
 export * from './community'
 export {

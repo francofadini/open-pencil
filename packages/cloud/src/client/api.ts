@@ -17,6 +17,7 @@ import { createImageRequests } from './images'
 import { createLibraryRequests } from './libraries'
 import { CloudAPIError } from './response'
 import { createSharingRequests } from './sharing'
+import { createSkillRequests } from './skills'
 import { createVersionRequests } from './versions'
 import { createWorkspaceRequests } from './workspaces'
 
@@ -93,6 +94,7 @@ export function createCloudAPIClient(baseURL: string, options: CloudRequestOptio
     ...createDocumentRequests(contract.documents, contract.sharing),
     ...createVersionRequests(contract.versions),
     ...createLibraryRequests(contract.libraries),
+    ...createSkillRequests(contract.skills),
     ...createCommentRequests(contract.comments),
     ...createSharedCommentRequests(contract.sharedComments),
     ...createSharingRequests(contract.sharing, contract.publicSharing),

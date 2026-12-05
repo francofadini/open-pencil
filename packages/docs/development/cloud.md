@@ -157,6 +157,30 @@ Cloud names a version of the document and records that file on it (`document_ver
   (`src/app/libraries/catalog/community.ts`); a chosen source's library keeps an ID both use, and
   a gallery that can't be reached leaves documents reading the revisions they use from the cache.
 
+### Skills
+
+A workspace shares agent skills with its members' editors: each is a SKILL.md and the other text
+files of its folder, stored whole in `workspace_skill` under the name the skill gives itself.
+They live only on the server and in OpenPencil's AI chat; coding agents such as Claude Code never
+see them, since nothing writes them to a skills folder.
+
+- `GET /api/workspaces/:id/skills` lists them with their files for anyone in the workspace.
+  `PUT /api/workspaces/:id/skills/:name` shares one or replaces the one so named, and `DELETE`
+  removes it; only editors and administrators may (`forbidden`), and an account outside the
+  workspace gets `not_found`. Tokens read them, but only a person's own token changes them, since
+  a skill gives every member's chat instructions.
+- A skill holds at most 100 files besides SKILL.md and 2 MB of text together, with relative paths
+  that never leave its folder; a workspace shares at most 200 (`skill_limit_reached`).
+- In the editor, Settings › Skills lists each signed-in workspace's skills as a source of its own,
+  on by default and switched per workspace (`src/app/ai/skills/sources/workspace.ts`). A name
+  found twice resolves to the person's own skill (uploads, the document's folders, the coding
+  agents' folders) before the workspace's, and to the workspace's before a built-in one. The chat
+  rereads them at most once a minute, in the background, and keeps a workspace's last list while
+  its server is out of reach; signed out, there are none.
+- Editors share a skill they have from its details (Share with _workspace_), upload a ZIP or
+  SKILL.md to a workspace from its group, and update or remove a workspace's skill from its
+  details (`src/app/ai/skills/sharing.ts`).
+
 ### Comments
 
 A Cloud document's comments live on the server (`comment_thread`, `comment`), not in its file: a

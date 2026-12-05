@@ -16,7 +16,11 @@ import { createServicesRateLimits, type ServicesTokenService } from '#cloud/serv
 import { createSharingRateLimits } from '#cloud/server/sharing'
 import type { DocumentSharingService } from '#cloud/server/sharing'
 import { createWorkspaceRateLimits } from '#cloud/server/workspaces'
-import type { WorkspaceMemberService, WorkspaceService } from '#cloud/server/workspaces'
+import type {
+  WorkspaceMemberService,
+  WorkspaceService,
+  WorkspaceSkillService
+} from '#cloud/server/workspaces'
 import { Hono, type Context } from 'hono'
 import type { Kysely } from 'kysely'
 
@@ -45,6 +49,8 @@ export type CloudAPIServices = {
   billingTokens?: BillingTokenService
   workspaces: WorkspaceService
   workspaceMembers: WorkspaceMemberService
+  /** The agent skills each workspace shares with its members' editors. */
+  workspaceSkills: WorkspaceSkillService
 }
 
 export function createPublicCloudAPIRouter(services: CloudAPIServices) {

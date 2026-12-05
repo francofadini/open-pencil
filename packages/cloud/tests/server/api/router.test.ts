@@ -178,7 +178,8 @@ function services() {
       delete: notUsed,
       preview: async () => null,
       accept: async () => null
-    }
+    },
+    workspaceSkills: { list: notUsed, put: notUsed, remove: notUsed }
   }
 }
 

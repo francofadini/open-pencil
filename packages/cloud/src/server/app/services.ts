@@ -32,7 +32,11 @@ import {
 import { createDocumentReportService } from '#cloud/server/reports'
 import { createServicesTokenService, type ServicesSigningKey } from '#cloud/server/services'
 import { createDocumentSharingService } from '#cloud/server/sharing'
-import { createWorkspaceMemberService, createWorkspaceService } from '#cloud/server/workspaces'
+import {
+  createWorkspaceMemberService,
+  createWorkspaceService,
+  createWorkspaceSkillService
+} from '#cloud/server/workspaces'
 import type { Kysely } from 'kysely'
 
 export type CloudServices = {
@@ -100,6 +104,7 @@ export type CloudServices = {
 export function createAppServices(services: CloudServices) {
   const { config, database, objects } = services
   const workspaces = createWorkspaceService(database)
+  const workspaceSkills = createWorkspaceSkillService(database)
   const pictures = createUserPictures(database, { publicURL: config.publicURL })
   const billingTokens =
     services.servicesSigningKey && config.billingEndpoint
@@ -221,6 +226,7 @@ export function createAppServices(services: CloudServices) {
     pictures,
     documentTools,
     workspaceMembers,
+    workspaceSkills,
     enrollment,
     policy,
     documents,

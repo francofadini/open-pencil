@@ -11,6 +11,7 @@ export {
 } from './members'
 export { createSessionProcedures, createWorkspaceProcedures } from './procedures'
 export { createWorkspaceRateLimits } from './routes'
+export { createWorkspaceSkillService, type WorkspaceSkillService } from './skills/service'
 export {
   createWorkspaceService,
   WorkspaceSlugConflictError,

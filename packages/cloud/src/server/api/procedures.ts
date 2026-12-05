@@ -15,6 +15,7 @@ import {
   createSessionProcedures,
   createWorkspaceProcedures
 } from '#cloud/server/workspaces/procedures'
+import { createWorkspaceSkillProcedures } from '#cloud/server/workspaces/skills/procedures'
 
 import type { CloudAPIServices } from './router'
 
@@ -25,6 +26,7 @@ export function createCloudAPIProcedures(services: CloudAPIServices) {
     documentTools: createDocumentToolProcedures(services.documentTools),
     versions: createDocumentVersionProcedures(services.versions),
     libraries: createDocumentLibraryProcedures(services.documents.libraries),
+    skills: createWorkspaceSkillProcedures(services.workspaceSkills),
     comments: createCommentProcedures(services.comments),
     sharing: createSharingProcedures(services.sharing, services.collaboration),
     workspaces: createWorkspaceProcedures({

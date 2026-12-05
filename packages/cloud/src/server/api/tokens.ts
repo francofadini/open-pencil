@@ -5,6 +5,7 @@ import {
   librariesContract,
   sessionContract,
   sharingContract,
+  skillsContract,
   versionsContract,
   workspacesContract
 } from '#cloud/contract'
@@ -62,6 +63,16 @@ export const libraryTokenRoutes = {
   createUpload: write.document,
   publish: write.document
 } satisfies TokenRoutesOf<typeof librariesContract>
+
+/**
+ * Tokens read a workspace's skills; only a person's own token changes them, since a skill gives
+ * every member's chat instructions and an app should never write those.
+ */
+export const skillTokenRoutes = {
+  list: read.workspace,
+  put: write.personal,
+  remove: write.personal
+} satisfies TokenRoutesOf<typeof skillsContract>
 
 export const commentTokenRoutes = {
   people: read.document,
@@ -137,6 +148,7 @@ export const declaredContractTokenRoute = contractTokenRoutes([
   ...declared(documentToolsContract, documentToolTokenRoutes, '/api'),
   ...declared(versionsContract, versionTokenRoutes, '/api'),
   ...declared(librariesContract, libraryTokenRoutes, '/api'),
+  ...declared(skillsContract, skillTokenRoutes, '/api'),
   ...declared(commentsContract, commentTokenRoutes, '/api'),
   ...declared(sharingContract, sharingTokenRoutes, '/api'),
   ...declared(workspacesContract, workspaceTokenRoutes, '/api'),

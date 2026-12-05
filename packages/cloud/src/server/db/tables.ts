@@ -17,6 +17,7 @@ import type { Account, Session } from 'better-auth'
 import type { ColumnType, Generated, Insertable, Selectable, Updateable } from 'kysely'
 
 import type { DocumentVersionTable } from './document-version'
+import type { WorkspaceSkillTable } from './workspace-skill'
 
 export type TimestampColumn = ColumnType<Date, Date | string | undefined, Date | string | null>
 
@@ -540,6 +541,7 @@ export interface CloudDatabase extends UsageTables {
   workspace: WorkspaceTable
   workspaceMember: WorkspaceMemberTable
   workspaceInvitation: WorkspaceInvitationTable
+  workspaceSkill: WorkspaceSkillTable
   document: DocumentTable
   storageObject: StorageObjectTable
   documentRevision: DocumentRevisionTable
