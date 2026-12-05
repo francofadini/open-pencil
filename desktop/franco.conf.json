@@ -1,0 +1,13 @@
+{
+  "bundle": {
+    "createUpdaterArtifacts": false,
+    "macOS": {
+      "signingIdentity": null
+    }
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": ["https://github.com/francofadini/open-pencil/releases/download/sin-actualizaciones/latest.json"]
+    }
+  }
+}

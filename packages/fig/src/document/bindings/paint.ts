@@ -23,6 +23,27 @@ export function applyDocumentPaintBindings(
       const target = paintBindingTarget(field)
       if (target && copiesComponentPaints(graph, node, target.list))
         applyBoundPaintColor(graph, node, field)
+      else if (target) showVariableColor(graph, node, field, target)
     }
   }
+}
+
+/** Gives a saved bound paint its variable's RGB, keeping the paint's own opacity. */
+function showVariableColor(
+  graph: SceneGraph,
+  node: SceneNode,
+  field: string,
+  { list, index }: NonNullable<ReturnType<typeof paintBindingTarget>>
+): void {
+  const color = graph.resolveColorVariableForNode(node.id, node.boundVariables[field])
+  const paint = node[list].at(index)
+  if (!color || !paint) return
+  const { r, g, b } = paint.color
+  if (Math.max(Math.abs(r - color.r), Math.abs(g - color.g), Math.abs(b - color.b)) < 1e-3) return
+  const next = { ...color, a: 1 }
+  const changes =
+    list === 'fills'
+      ? { fills: node.fills.map((p, i) => (i === index ? { ...p, color: next } : p)) }
+      : { strokes: node.strokes.map((p, i) => (i === index ? { ...p, color: next } : p)) }
+  graph.applyComponentDerivedDuring(() => graph.updateNode(node.id, changes))
 }
