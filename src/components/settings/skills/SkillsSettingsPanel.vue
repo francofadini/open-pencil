@@ -8,7 +8,8 @@ import { useMessages } from '@open-pencil/vue/i18n'
 
 import { skillPreferenceKey } from '@/app/ai/skills/preferences'
 import { useSkillsSettings, type SkillSourceGroup } from '@/app/ai/skills/settings/use'
-import type { Skill, SkillSourceID } from '@/app/ai/skills/types'
+import { useWorkspaceSkillSharing } from '@/app/ai/skills/settings/workspace'
+import type { Skill, SkillSourceID, SkillWorkspace } from '@/app/ai/skills/types'
 import { useSettingsFormGuard } from '@/app/settings/navigation/use'
 import CapabilityList from '@/components/settings/capability/CapabilityList.vue'
 import CapabilityPage from '@/components/settings/capability/CapabilityPage.vue'
@@ -30,10 +31,13 @@ import SkillDetails from './SkillDetails.vue'
 
 /** Skills as Tool access lists tools: a group per source with its switch, a switch per skill. */
 const ai = useMessages('ai')
+const shared = useMessages('ai/workspace-skills')
 const common = useMessages('common')
 const settings = useMessages('settings')
 const messages = useSkillMessages()
 const skills = useSkillsSettings()
+const sharing = useWorkspaceSkillSharing()
+const { targets: shareTargets, busy: sharingBusy, result: sharingResult } = sharing
 const { groups, loading, uploading, uploadFailure, selected, detailOpen } = skills
 const search = ref('')
 const show = ref<CapabilityFilter>('all')
@@ -64,11 +68,40 @@ fileDialog.onChange((files) => {
   if (file) void skills.upload(file)
 })
 
+/** Where a picked file goes: a workspace, and for a skill's new version, that skill's name. */
+const workspaceUpload = ref<{ workspace: SkillWorkspace; name?: string } | null>(null)
+const workspaceFileDialog = useFileDialog({
+  accept: '.zip,.md,application/zip,text/markdown',
+  multiple: false,
+  reset: true
+})
+workspaceFileDialog.onChange((files) => {
+  const file = files?.[0]
+  const target = workspaceUpload.value
+  if (file && target) void sharing.upload(file, target.workspace, target.name)
+})
+
+function uploadToWorkspace(workspace: SkillWorkspace, name?: string) {
+  workspaceUpload.value = name === undefined ? { workspace } : { workspace, name }
+  workspaceFileDialog.open()
+}
+
+function workspaceOf(groupKey: string): SkillWorkspace | null {
+  const workspace = sourceGroup(groupKey)?.workspace
+  return workspace && workspace.role !== 'viewer' ? workspace : null
+}
+
+function uploadToGroup(groupKey: string) {
+  const workspace = workspaceOf(groupKey)
+  if (workspace) uploadToWorkspace(workspace)
+}
+
 const SOURCE_TITLES: Record<SkillSourceID, () => string> = {
   openpencil: () => ai.value.skillsUploadedSource,
   project: () => ai.value.skillsProjectSource,
   agents: () => ai.value.skillsAgentsSource,
   claude: () => ai.value.skillsClaudeSource,
+  workspace: () => shared.value.skillsWorkspaceSource({ name: '' }),
   builtin: () => ai.value.skillsBuiltInSource
 }
 
@@ -76,11 +109,19 @@ function matches(skill: Skill, query: string): boolean {
   return `${skill.name} ${skill.description}`.toLowerCase().includes(query)
 }
 
+/** What an empty group says: nothing shared yet, nothing in its folder, or nothing uploaded. */
+function emptyLabel(group: SkillSourceGroup): string {
+  if (group.workspace) return shared.value.skillsNoWorkspaceSkills
+  return group.folder ? ai.value.skillsNoneInFolder : ai.value.skillsNoUploads
+}
+
 const listGroups = computed<CapabilityGroup[]>(() => {
   const query = search.value.trim().toLowerCase()
   const all = groups.value.map((group): CapabilityGroup => ({
     key: group.key,
-    label: SOURCE_TITLES[group.source](),
+    label: group.workspace
+      ? shared.value.skillsWorkspaceSource({ name: group.workspace.name })
+      : SOURCE_TITLES[group.source](),
     ...(group.folder && { detail: group.folder }),
     ...(group.skills.length > 0 && {
       count: ai.value.skillsEnabledCount({
@@ -103,7 +144,7 @@ const listGroups = computed<CapabilityGroup[]>(() => {
       })),
     ...(!query &&
       group.source !== 'builtin' && {
-        empty: group.folder ? ai.value.skillsNoneInFolder : ai.value.skillsNoUploads
+        empty: emptyLabel(group)
       })
   }))
   return filterCapabilities(all, show.value)
@@ -129,7 +170,7 @@ function find(groupKey: string, itemKey: string): Skill | undefined {
 
 function setGroup(groupKey: string, enabled: boolean) {
   const group = sourceGroup(groupKey)
-  if (group && !group.trustPath) skills.setSourceEnabled(group.source, enabled)
+  if (group && !group.trustPath) skills.setSourceEnabled(group.sourceKey, enabled)
 }
 
 function setItem(groupKey: string, itemKey: string, enabled: boolean) {
@@ -139,6 +180,7 @@ function setItem(groupKey: string, itemKey: string, enabled: boolean) {
 
 function open(groupKey: string, itemKey: string) {
   const skill = find(groupKey, itemKey)
+  sharing.clear()
   if (skill) skills.open(skill)
 }
 
@@ -163,15 +205,39 @@ function trust() {
   trustOpen.value = false
 }
 
-const deleteDescription = computed(() =>
-  ai.value.skillsDeleteDescription({ name: selected.value?.skill.name ?? '' })
-)
+/** The skill the delete dialog asks about, kept while it closes. */
+const deleting = ref<Skill | null>(null)
+const deletingFromWorkspace = computed(() => deleting.value?.workspace !== undefined)
+
+const deleteDescription = computed(() => {
+  const skill = deleting.value
+  if (skill?.workspace) {
+    return shared.value.skillsRemoveFromWorkspaceDescription({
+      name: skill.name,
+      workspace: skill.workspace.name
+    })
+  }
+  return ai.value.skillsDeleteDescription({ name: skill?.name ?? '' })
+})
+
+function askDelete() {
+  deleting.value = selected.value?.skill ?? null
+  deleteOpen.value = true
+}
 
 async function remove() {
-  const skill = selected.value?.skill
+  const skill = deleting.value
   removing.value = true
   try {
-    if (skill) await skills.remove(skill)
+    if (skill?.workspace) {
+      // Gone for everyone once the server says so; a refusal stays on the details to read.
+      if (await sharing.remove(skill)) {
+        sharing.clear()
+        skills.close()
+      }
+    } else if (skill) {
+      await skills.remove(skill)
+    }
   } finally {
     removing.value = false
     deleteOpen.value = false
@@ -185,9 +251,17 @@ async function remove() {
       <SkillDetails
         v-if="selected"
         :entry="selected"
+        :share-targets="shareTargets"
+        :busy-workspace="sharingBusy"
+        :result="sharingResult"
         @done="skills.close"
-        @remove="deleteOpen = true"
+        @remove="askDelete"
         @set-enabled="skills.setSkillEnabled(selected.skill, $event)"
+        @share="sharing.share(selected.skill, $event)"
+        @update="
+          selected.skill.workspace &&
+          uploadToWorkspace(selected.skill.workspace, selected.skill.name)
+        "
       />
     </template>
     <CapabilityPage
@@ -208,7 +282,8 @@ async function remove() {
           <icon-lucide-refresh-cw class="size-3.5" :class="loading && 'motion-safe:animate-spin'" />
         </IconButton>
       </template>
-      <div v-if="uploadFailure || hasProblems" class="flex flex-col gap-2">
+      <div v-if="uploadFailure || sharingResult || hasProblems" class="flex flex-col gap-2">
+        <SkillWorkspaceResult v-if="sharingResult" :result="sharingResult" />
         <AppAlert
           v-if="uploadFailure"
           tone="error"
@@ -242,6 +317,17 @@ async function remove() {
         @open="open"
       >
         <template #group-actions="{ group }">
+          <AppButton
+            v-if="workspaceOf(group.key)"
+            size="xs"
+            variant="outline"
+            data-test-id="settings-skills-workspace-upload"
+            :loading="sharingBusy !== null && sharingBusy === workspaceOf(group.key)?.key"
+            @click.stop="uploadToGroup(group.key)"
+          >
+            <template #leading><icon-lucide-upload class="size-3.5" /></template>
+            {{ ai.skillsUpload }}
+          </AppButton>
           <template v-if="sourceGroup(group.key)?.trustPath">
             <AppButton
               v-if="sourceGroup(group.key)?.enabled"
@@ -279,7 +365,7 @@ async function remove() {
   </AppAlertDialogRoot>
   <AppAlertDialogRoot v-model:open="deleteOpen">
     <AppDialogHeader
-      :heading="ai.skillsDelete"
+      :heading="deletingFromWorkspace ? shared.skillsRemoveFromWorkspace : ai.skillsDelete"
       :description="deleteDescription"
       :show-close="false"
     />
@@ -289,7 +375,7 @@ async function remove() {
       </AlertDialogCancel>
       <AlertDialogAction as-child>
         <AppButton color="error" variant="solid" :loading="removing" @click="remove">
-          {{ ai.skillsDelete }}
+          {{ deletingFromWorkspace ? shared.skillsRemoveFromWorkspace : ai.skillsDelete }}
         </AppButton>
       </AlertDialogAction>
     </AppDialogFooter>

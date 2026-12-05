@@ -1,0 +1,21 @@
+{
+  "skillsWorkspaceSource": "Obszar roboczy: {name}",
+  "skillsNoWorkspaceSkills": "Z tym obszarem roboczym nie udostępniono jeszcze żadnych umiejętności.",
+  "skillsWorkspaceOff": "Umiejętności z tego obszaru roboczego są wyłączone.",
+  "skillsShareTitle": "Udostępnij obszarowi roboczemu",
+  "skillsShareDescription": "Każdy w obszarze roboczym dostanie ją w czacie AI OpenPencil. Umiejętność o tej samej nazwie zostanie zastąpiona.",
+  "skillsShareWith": "Udostępnij: {workspace}",
+  "skillsShared": "Udostępniono: {workspace}.",
+  "skillsShareFailed": "Nie udało się udostępnić: {workspace}",
+  "skillsUpdateFromFile": "Zaktualizuj z pliku…",
+  "skillsRemoveFromWorkspace": "Usuń z obszaru roboczego",
+  "skillsRemoveFromWorkspaceDescription": "„{name}” zostanie usunięta z {workspace} dla wszystkich jego członków.",
+  "skillsRemoveFailed": "Nie udało się usunąć umiejętności z {workspace}",
+  "skillsChangeSignedOut": "Zaloguj się ponownie na serwerze obszaru roboczego i spróbuj jeszcze raz.",
+  "skillsChangeForbidden": "Tylko redaktorzy i administratorzy obszaru roboczego mogą udostępniać umiejętności.",
+  "skillsChangeRejected": "Serwer odrzucił umiejętność. Umiejętność może zawierać do 2 MB tekstu.",
+  "skillsChangeLimit": "Obszar roboczy udostępnia już maksymalną liczbę umiejętności.",
+  "skillsChangeNotFound": "Obszar roboczy lub umiejętność już nie istnieje.",
+  "skillsChangeOtherName": "Plik zawiera umiejętność o innej nazwie.",
+  "skillsChangeFailed": "Nie można połączyć się z serwerem. Spróbuj ponownie."
+}

@@ -1,0 +1,21 @@
+{
+  "skillsWorkspaceSource": "工作区：{name}",
+  "skillsNoWorkspaceSkills": "尚未与此工作区共享任何技能。",
+  "skillsWorkspaceOff": "此工作区的技能已关闭。",
+  "skillsShareTitle": "与工作区共享",
+  "skillsShareDescription": "工作区中的每个人都能在 OpenPencil 的 AI 聊天中使用它。工作区中同名的技能会被替换。",
+  "skillsShareWith": "与 {workspace} 共享",
+  "skillsShared": "已与 {workspace} 共享。",
+  "skillsShareFailed": "无法与 {workspace} 共享",
+  "skillsUpdateFromFile": "从文件更新…",
+  "skillsRemoveFromWorkspace": "从工作区移除",
+  "skillsRemoveFromWorkspaceDescription": "“{name}”将从 {workspace} 中移除，所有成员都将无法使用。",
+  "skillsRemoveFailed": "无法从 {workspace} 移除该技能",
+  "skillsChangeSignedOut": "请重新登录工作区的服务器，然后再试一次。",
+  "skillsChangeForbidden": "只有工作区的编辑者和管理员可以共享技能。",
+  "skillsChangeRejected": "服务器拒绝了该技能。一个技能最多可包含 2 MB 文本。",
+  "skillsChangeLimit": "该工作区共享的技能已达上限。",
+  "skillsChangeNotFound": "工作区或技能已不存在。",
+  "skillsChangeOtherName": "该文件包含一个名称不同的技能。",
+  "skillsChangeFailed": "无法连接服务器。请重试。"
+}

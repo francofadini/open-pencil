@@ -1,0 +1,21 @@
+{
+  "skillsWorkspaceSource": "Arbeitsbereich: {name}",
+  "skillsNoWorkspaceSkills": "Mit diesem Arbeitsbereich wurden noch keine Skills geteilt.",
+  "skillsWorkspaceOff": "Skills aus diesem Arbeitsbereich sind ausgeschaltet.",
+  "skillsShareTitle": "Mit einem Arbeitsbereich teilen",
+  "skillsShareDescription": "Alle im Arbeitsbereich erhalten ihn im KI-Chat von OpenPencil. Ein Skill mit demselben Namen dort wird ersetzt.",
+  "skillsShareWith": "Mit {workspace} teilen",
+  "skillsShared": "Mit {workspace} geteilt.",
+  "skillsShareFailed": "Teilen mit {workspace} fehlgeschlagen",
+  "skillsUpdateFromFile": "Aus Datei aktualisieren…",
+  "skillsRemoveFromWorkspace": "Aus Arbeitsbereich entfernen",
+  "skillsRemoveFromWorkspaceDescription": "„{name}“ wird für alle Mitglieder aus {workspace} entfernt.",
+  "skillsRemoveFailed": "Der Skill konnte nicht aus {workspace} entfernt werden",
+  "skillsChangeSignedOut": "Melde dich erneut beim Server des Arbeitsbereichs an und versuche es noch einmal.",
+  "skillsChangeForbidden": "Nur Bearbeiter und Admins des Arbeitsbereichs können Skills teilen.",
+  "skillsChangeRejected": "Der Server hat den Skill abgelehnt. Ein Skill darf bis zu 2 MB Text enthalten.",
+  "skillsChangeLimit": "Der Arbeitsbereich teilt bereits so viele Skills wie möglich.",
+  "skillsChangeNotFound": "Der Arbeitsbereich oder der Skill existiert nicht mehr.",
+  "skillsChangeOtherName": "Die Datei enthält einen Skill mit einem anderen Namen.",
+  "skillsChangeFailed": "Der Server ist nicht erreichbar. Versuche es erneut."
+}

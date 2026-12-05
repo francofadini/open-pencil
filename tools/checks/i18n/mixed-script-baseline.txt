@@ -618,6 +618,8 @@ ja:ai.skillErrorNoFrontmatter
 ja:ai.skillErrorInvalidFrontmatter
 ja:ai.skillErrorNoDescription
 ja:ai.skillErrorNoName
+ja:ai/workspace-skills.skillsShareDescription
+ja:ai/workspace-skills.skillsChangeRejected
 zh-cn:ai.skillsClaudeSource
 zh-cn:ai.skillsUploadTooLarge
 zh-cn:ai.skillsUploadNoSkill
@@ -631,6 +633,8 @@ zh-cn:ai.skillErrorNoFrontmatter
 zh-cn:ai.skillErrorInvalidFrontmatter
 zh-cn:ai.skillErrorNoDescription
 zh-cn:ai.skillErrorNoName
+zh-cn:ai/workspace-skills.skillsShareDescription
+zh-cn:ai/workspace-skills.skillsChangeRejected
 ja:ai.skillsTrustDescription
 zh-cn:ai.skillsTrustDescription
 ja:ai.skillsDescription

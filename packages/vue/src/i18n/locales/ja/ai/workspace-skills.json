@@ -1,0 +1,21 @@
+{
+  "skillsWorkspaceSource": "ワークスペース: {name}",
+  "skillsNoWorkspaceSkills": "このワークスペースで共有されているスキルはまだありません。",
+  "skillsWorkspaceOff": "このワークスペースのスキルはオフです。",
+  "skillsShareTitle": "ワークスペースと共有",
+  "skillsShareDescription": "ワークスペースの全員が OpenPencil の AI チャットで使えるようになります。同じ名前のスキルは置き換えられます。",
+  "skillsShareWith": "{workspace} と共有",
+  "skillsShared": "{workspace} と共有しました。",
+  "skillsShareFailed": "{workspace} と共有できませんでした",
+  "skillsUpdateFromFile": "ファイルから更新…",
+  "skillsRemoveFromWorkspace": "ワークスペースから削除",
+  "skillsRemoveFromWorkspaceDescription": "「{name}」は {workspace} の全員から削除されます。",
+  "skillsRemoveFailed": "{workspace} からスキルを削除できませんでした",
+  "skillsChangeSignedOut": "ワークスペースのサーバーにもう一度サインインしてから、再試行してください。",
+  "skillsChangeForbidden": "スキルを共有できるのはワークスペースの編集者と管理者だけです。",
+  "skillsChangeRejected": "サーバーがスキルを拒否しました。スキルのテキストは 2 MB までです。",
+  "skillsChangeLimit": "このワークスペースはすでに共有できる上限までスキルを共有しています。",
+  "skillsChangeNotFound": "ワークスペースまたはスキルはもう存在しません。",
+  "skillsChangeOtherName": "ファイルには別の名前のスキルが入っています。",
+  "skillsChangeFailed": "サーバーに接続できませんでした。もう一度お試しください。"
+}

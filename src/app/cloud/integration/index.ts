@@ -40,6 +40,16 @@ export { cloudSaveDestinations, cloudUploadFailure, signInToSaveTo } from '../do
 export { useHomeCloud } from '../home'
 export { pairedWithAgent } from '../pairing/stored'
 export { officialCloudSignedIn } from '../servers/official'
+export {
+  listCloudWorkspaceSkills,
+  removeCloudWorkspaceSkill,
+  shareCloudWorkspaceSkill,
+  type CloudSkillChange,
+  type CloudSkillChangeFailure,
+  type CloudSkillWorkspace,
+  type CloudWorkspaceSkills,
+  type WorkspaceSkill
+} from '../skills'
 export { openingCloudLink } from '../sessions/startup'
 export { CLOUD_STORAGE_PROVIDER_ID } from '../sessions/token'
 export {

@@ -1,0 +1,21 @@
+{
+  "skillsWorkspaceSource": "مساحة العمل: {name}",
+  "skillsNoWorkspaceSkills": "لم تتم مشاركة أي مهارات مع مساحة العمل هذه بعد.",
+  "skillsWorkspaceOff": "مهارات مساحة العمل هذه متوقفة.",
+  "skillsShareTitle": "مشاركة مع مساحة عمل",
+  "skillsShareDescription": "سيحصل عليها كل من في مساحة العمل في دردشة الذكاء الاصطناعي في OpenPencil. تُستبدل أي مهارة بالاسم نفسه هناك.",
+  "skillsShareWith": "مشاركة مع {workspace}",
+  "skillsShared": "تمت المشاركة مع {workspace}.",
+  "skillsShareFailed": "تعذرت المشاركة مع {workspace}",
+  "skillsUpdateFromFile": "تحديث من ملف…",
+  "skillsRemoveFromWorkspace": "إزالة من مساحة العمل",
+  "skillsRemoveFromWorkspaceDescription": "ستُزال «{name}» من {workspace} لكل أعضائها.",
+  "skillsRemoveFailed": "تعذرت إزالة المهارة من {workspace}",
+  "skillsChangeSignedOut": "سجّل الدخول مجددًا إلى خادم مساحة العمل، ثم حاول مرة أخرى.",
+  "skillsChangeForbidden": "لا يمكن مشاركة المهارات إلا لمحرري مساحة العمل ومسؤوليها.",
+  "skillsChangeRejected": "رفض الخادم المهارة. يمكن أن تحتوي المهارة على 2 ميغابايت من النص كحد أقصى.",
+  "skillsChangeLimit": "تشارك مساحة العمل بالفعل أكبر عدد ممكن من المهارات.",
+  "skillsChangeNotFound": "لم تعد مساحة العمل أو المهارة موجودة.",
+  "skillsChangeOtherName": "يحتوي الملف على مهارة باسم آخر.",
+  "skillsChangeFailed": "تعذر الوصول إلى الخادم. حاول مرة أخرى."
+}

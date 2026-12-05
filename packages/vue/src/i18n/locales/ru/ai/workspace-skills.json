@@ -1,0 +1,21 @@
+{
+  "skillsWorkspaceSource": "Рабочее пространство: {name}",
+  "skillsNoWorkspaceSkills": "С этим рабочим пространством пока не поделились навыками.",
+  "skillsWorkspaceOff": "Навыки этого рабочего пространства отключены.",
+  "skillsShareTitle": "Поделиться с рабочим пространством",
+  "skillsShareDescription": "Все участники рабочего пространства получат его в ИИ-чате OpenPencil. Навык с тем же именем там будет заменён.",
+  "skillsShareWith": "Поделиться: {workspace}",
+  "skillsShared": "Опубликовано в {workspace}.",
+  "skillsShareFailed": "Не удалось поделиться с {workspace}",
+  "skillsUpdateFromFile": "Обновить из файла…",
+  "skillsRemoveFromWorkspace": "Убрать из рабочего пространства",
+  "skillsRemoveFromWorkspaceDescription": "«{name}» будет удалён из {workspace} для всех участников.",
+  "skillsRemoveFailed": "Не удалось убрать навык из {workspace}",
+  "skillsChangeSignedOut": "Снова войдите на сервер рабочего пространства и повторите попытку.",
+  "skillsChangeForbidden": "Делиться навыками могут только редакторы и администраторы рабочего пространства.",
+  "skillsChangeRejected": "Сервер отклонил навык. Навык может содержать до 2 МБ текста.",
+  "skillsChangeLimit": "Рабочее пространство уже содержит максимум навыков.",
+  "skillsChangeNotFound": "Рабочее пространство или навык больше не существует.",
+  "skillsChangeOtherName": "В файле навык с другим именем.",
+  "skillsChangeFailed": "Не удалось связаться с сервером. Попробуйте ещё раз."
+}

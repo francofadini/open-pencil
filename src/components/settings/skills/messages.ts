@@ -1,12 +1,15 @@
 import { useMessages } from '@open-pencil/vue/i18n'
 
 import { MAX_SKILL_DESCRIPTION_LENGTH, MAX_SKILL_NAME_LENGTH } from '@/app/ai/skills/parse'
+import type { WorkspaceSkillOutcome } from '@/app/ai/skills/sharing'
 import type { SkillUploadFailure } from '@/app/ai/skills/sources/uploaded'
 import type { SkillParseError, SkillWarning } from '@/app/ai/skills/types'
+import type { CloudSkillChangeFailure } from '@/app/cloud/integration'
 
 /** What a skill's warnings, read errors, and upload failures say, in the user's language. */
 export function useSkillMessages() {
   const ai = useMessages('ai')
+  const shared = useMessages('ai/workspace-skills')
 
   function warning(code: SkillWarning): string {
     const messages: Record<SkillWarning, string> = {
@@ -45,5 +48,21 @@ export function useSkillMessages() {
     return messages[failure.reason]
   }
 
-  return { warning, error, uploadFailure }
+  /** Why sharing with or removing from a workspace failed; a picked file says what an upload does. */
+  function workspaceFailure(outcome: WorkspaceSkillOutcome): string {
+    if (outcome.ok) return ''
+    if (outcome.reason === 'upload') return uploadFailure(outcome.upload)
+    const messages: Record<CloudSkillChangeFailure | 'other-name', string> = {
+      'signed-out': shared.value.skillsChangeSignedOut,
+      forbidden: shared.value.skillsChangeForbidden,
+      rejected: shared.value.skillsChangeRejected,
+      limit: shared.value.skillsChangeLimit,
+      'not-found': shared.value.skillsChangeNotFound,
+      'other-name': shared.value.skillsChangeOtherName,
+      failed: shared.value.skillsChangeFailed
+    }
+    return messages[outcome.reason]
+  }
+
+  return { warning, error, uploadFailure, workspaceFailure }
 }

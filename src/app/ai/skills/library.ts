@@ -2,7 +2,9 @@ import { dirname, homeDir } from '@tauri-apps/api/path'
 import { computed, shallowRef } from 'vue'
 
 import { IS_TAURI } from '@open-pencil/core/constants'
+import { MINUTE_MS } from '@open-pencil/std/timing'
 
+import { listCloudWorkspaceSkills } from '@/app/cloud/integration'
 import { getActiveEditorStoreOrNull } from '@/app/editor/active-store'
 
 import { enabledSkillsFrom, skillPreferences } from './preferences'
@@ -20,7 +22,8 @@ import {
   type SkillUpload,
   type UploadedSkillStore
 } from './sources/uploaded'
-import type { Skill, SkillScan } from './types'
+import { workspaceSkillsRead } from './sources/workspace'
+import type { Skill, SkillScan, SkillWorkspace } from './types'
 
 /** What the chat needs from skills: a fresh read before a message, then the enabled list. */
 export interface SkillLibrary {
@@ -65,14 +68,66 @@ async function readFolders(): Promise<{ project: SkillScan; home: SkillScan }> {
   return { project: project ?? NO_SKILLS, home: homeSkills }
 }
 
+/** The Cloud workspaces of the signed-in accounts, from the last read of their skills. */
+export const skillWorkspaces = shallowRef<SkillWorkspace[]>([])
+
+/** How long the chat uses the workspaces' skills it read before asking their servers again. */
+const WORKSPACE_SKILLS_FRESH_MS = MINUTE_MS
+
+let workspaceScan: SkillScan = NO_SKILLS
+let workspaceReadAt: number | null = null
+let workspaceRead: Promise<SkillScan> | null = null
+
+/**
+ * Asks each signed-in Cloud server for its workspaces' skills. A workspace that cannot be read
+ * keeps what the last read found; signed out, or in a build without Cloud, there are none.
+ */
+function readWorkspaceSkills(): Promise<SkillScan> {
+  workspaceRead ??= (async () => {
+    try {
+      const read = workspaceSkillsRead(await listCloudWorkspaceSkills(), workspaceScan)
+      workspaceScan = read.scan
+      skillWorkspaces.value = read.workspaces
+    } catch (error) {
+      console.warn('Could not read workspace skills', error)
+    } finally {
+      workspaceReadAt = Date.now()
+      workspaceRead = null
+    }
+    return workspaceScan
+  })()
+  return workspaceRead
+}
+
+/**
+ * The workspaces' skills for a read of every source: the first read waits for the servers, later
+ * ones use what was read and, once it is a minute old, ask again in the background, so a server
+ * that is slow or out of reach never holds up a chat message.
+ */
+function workspaceSkills(): Promise<SkillScan> {
+  if (workspaceReadAt === null) return readWorkspaceSkills()
+  if (Date.now() - workspaceReadAt > WORKSPACE_SKILLS_FRESH_MS && !workspaceRead) {
+    void readWorkspaceSkills().then(() => refreshSkills())
+  }
+  return Promise.resolve(workspaceScan)
+}
+
+/** Reads the workspaces' skills from their servers now, then every source again. */
+export async function refreshWorkspaceSkills(): Promise<void> {
+  await readWorkspaceSkills()
+  await refreshSkills()
+}
+
 let reading: Promise<void> | null = null
 /** Counts refresh requests, so a read knows whether another came in while it ran. */
 let requests = 0
 
 /**
- * Reads uploaded skills and the skill folders again. A repeated name resolves to the first:
- * uploads, then the document's folders, nearest first, then the user's own, as project skills
- * win over personal ones in Claude Code and pi, and OpenPencil's built-in skills last.
+ * Reads uploaded skills, the skill folders, and the workspaces' skills again. A repeated name
+ * resolves to the first: uploads, then the document's folders, nearest first, then the user's
+ * own, as project skills win over personal ones in Claude Code and pi; then the skills Cloud
+ * workspaces share, so a skill of the user's own with the same name is the one used, as a
+ * person's setup is more specific than their team's; and OpenPencil's built-in skills last.
  */
 export function refreshSkills(): Promise<void> {
   // A caller that arrives mid-read, such as one that just saved an upload, gets a read that
@@ -95,13 +150,20 @@ export function refreshSkills(): Promise<void> {
 
 async function readSkills(): Promise<void> {
   try {
-    const [uploaded, { project, home }] = await Promise.all([
+    const [uploaded, { project, home }, workspace] = await Promise.all([
       uploadedSkillStore().list().then(skillsFromUploads),
-      readFolders()
+      readFolders(),
+      workspaceSkills()
     ])
     foundSkills.value = {
-      skills: [...uploaded.skills, ...project.skills, ...home.skills, ...BUILT_IN_SKILLS],
-      problems: [...uploaded.problems, ...project.problems, ...home.problems]
+      skills: [
+        ...uploaded.skills,
+        ...project.skills,
+        ...home.skills,
+        ...workspace.skills,
+        ...BUILT_IN_SKILLS
+      ],
+      problems: [...uploaded.problems, ...project.problems, ...home.problems, ...workspace.problems]
     }
   } catch (error) {
     // The last read stays, so a message never fails over a folder, except the skills next to

@@ -1,5 +1,5 @@
 import { parseSkill } from './parse'
-import type { Skill, SkillProblem, SkillSourceID } from './types'
+import type { Skill, SkillProblem, SkillSourceID, SkillWorkspace } from './types'
 
 /** A skill folder as a source holds it: its SKILL.md and the other files it can read. */
 export interface SkillFolderContents {
@@ -8,6 +8,7 @@ export interface SkillFolderContents {
   folder: string | null
   location: string
   skillsFolder?: string
+  workspace?: SkillWorkspace
   skillFile: string
   files: readonly string[]
   readFile: (path: string) => Promise<string>
@@ -15,12 +16,16 @@ export interface SkillFolderContents {
 
 /** The skill a folder holds, or why it holds none. */
 export function skillFromFolder(contents: SkillFolderContents): Skill | SkillProblem {
-  const { source, folder, location, skillsFolder, skillFile, files, readFile } = contents
+  const { source, folder, location, skillsFolder, workspace, skillFile, files, readFile } = contents
   const parsed = parseSkill(skillFile, folder)
-  const found =
-    skillsFolder === undefined ? { source, location } : { source, location, skillsFolder }
+  const found = {
+    source,
+    location,
+    ...(skillsFolder !== undefined && { skillsFolder }),
+    ...(workspace !== undefined && { workspace })
+  }
   if (!parsed.ok) return { ...found, folder: folder ?? location, error: parsed.error }
-  return { ...parsed.skill, ...found, files, readFile, warnings: parsed.warnings }
+  return { ...parsed.skill, ...found, skillFile, files, readFile, warnings: parsed.warnings }
 }
 
 export function isSkill(entry: Skill | SkillProblem): entry is Skill {

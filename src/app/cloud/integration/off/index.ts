@@ -7,6 +7,7 @@ import type { LibraryCatalog } from '@open-pencil/core/library'
 import type { CloudAIWorkspace } from '@/app/cloud/ai/access'
 import type { HomeCloudWorkspace } from '@/app/cloud/home'
 import type { CloudAccount } from '@/app/cloud/servers/store'
+import type { CloudSkillChange, CloudWorkspaceSkills } from '@/app/cloud/skills'
 import type { EditorStore } from '@/app/editor/session'
 import { readLibraryCatalogSource } from '@/app/libraries/preferences'
 import type { LibraryService } from '@/app/libraries/service'
@@ -47,6 +48,27 @@ export function pairedWithAgent(): boolean {
 
 /** No account on OpenPencil Cloud without Cloud. */
 export const officialCloudSignedIn = computed(() => false)
+
+export type {
+  CloudSkillChange,
+  CloudSkillChangeFailure,
+  CloudSkillWorkspace,
+  CloudWorkspaceSkills,
+  WorkspaceSkill
+} from '@/app/cloud/skills'
+
+/** No workspace shares skills without Cloud. */
+export async function listCloudWorkspaceSkills(): Promise<CloudWorkspaceSkills[]> {
+  return []
+}
+
+export async function shareCloudWorkspaceSkill(): Promise<CloudSkillChange> {
+  return { ok: false, reason: 'signed-out' }
+}
+
+export async function removeCloudWorkspaceSkill(): Promise<CloudSkillChange> {
+  return { ok: false, reason: 'signed-out' }
+}
 
 export type { CloudAIWorkspace } from '@/app/cloud/ai/access'
 

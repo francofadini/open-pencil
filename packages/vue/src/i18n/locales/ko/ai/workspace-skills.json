@@ -1,0 +1,21 @@
+{
+  "skillsWorkspaceSource": "워크스페이스: {name}",
+  "skillsNoWorkspaceSkills": "이 워크스페이스와 공유된 스킬이 아직 없습니다.",
+  "skillsWorkspaceOff": "이 워크스페이스의 스킬이 꺼져 있습니다.",
+  "skillsShareTitle": "워크스페이스와 공유",
+  "skillsShareDescription": "워크스페이스의 모든 사람이 OpenPencil AI 채팅에서 사용할 수 있습니다. 같은 이름의 스킬은 대체됩니다.",
+  "skillsShareWith": "{workspace}와 공유",
+  "skillsShared": "{workspace}와 공유했습니다.",
+  "skillsShareFailed": "{workspace}와 공유하지 못했습니다",
+  "skillsUpdateFromFile": "파일에서 업데이트…",
+  "skillsRemoveFromWorkspace": "워크스페이스에서 제거",
+  "skillsRemoveFromWorkspaceDescription": "“{name}”이(가) {workspace}의 모든 사람에게서 제거됩니다.",
+  "skillsRemoveFailed": "{workspace}에서 스킬을 제거하지 못했습니다",
+  "skillsChangeSignedOut": "워크스페이스 서버에 다시 로그인한 뒤 다시 시도하세요.",
+  "skillsChangeForbidden": "워크스페이스의 편집자와 관리자만 스킬을 공유할 수 있습니다.",
+  "skillsChangeRejected": "서버가 스킬을 거부했습니다. 스킬의 텍스트는 최대 2MB입니다.",
+  "skillsChangeLimit": "이 워크스페이스는 이미 공유할 수 있는 최대 수의 스킬을 공유하고 있습니다.",
+  "skillsChangeNotFound": "워크스페이스나 스킬이 더 이상 없습니다.",
+  "skillsChangeOtherName": "파일에 다른 이름의 스킬이 들어 있습니다.",
+  "skillsChangeFailed": "서버에 연결할 수 없습니다. 다시 시도하세요."
+}

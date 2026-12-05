@@ -4,6 +4,8 @@ import { computed } from 'vue'
 import { useMessages } from '@open-pencil/vue/i18n'
 
 import type { SelectedSkill } from '@/app/ai/skills/settings/use'
+import type { WorkspaceSkillResult } from '@/app/ai/skills/settings/workspace'
+import type { SkillWorkspace } from '@/app/ai/skills/types'
 import MarkdownContent from '@/components/markdown/MarkdownContent.vue'
 import SettingsGroup from '@/components/settings/layout/SettingsGroup.vue'
 import SettingsPage from '@/components/settings/layout/SettingsPage.vue'
@@ -14,22 +16,55 @@ import AppAlert from '@/components/ui/feedback/AppAlert.vue'
 import AppSwitch from '@/components/ui/toggle/AppSwitch.vue'
 
 import { useSkillMessages } from './messages'
+import SkillWorkspaceResult from './SkillWorkspaceResult.vue'
 
-const { entry } = defineProps<{ entry: SelectedSkill }>()
+const {
+  entry,
+  shareTargets = [],
+  busyWorkspace = null,
+  result = null
+} = defineProps<{
+  entry: SelectedSkill
+  /** The workspaces the person may share skills with. */
+  shareTargets?: readonly SkillWorkspace[]
+  /** The workspace a share or removal is under way for, by key. */
+  busyWorkspace?: string | null
+  result?: WorkspaceSkillResult | null
+}>()
 
-const emit = defineEmits<{ done: []; remove: []; 'set-enabled': [enabled: boolean] }>()
+const emit = defineEmits<{
+  done: []
+  remove: []
+  'set-enabled': [enabled: boolean]
+  share: [workspace: SkillWorkspace]
+  update: []
+}>()
 
 const ai = useMessages('ai')
+const shared = useMessages('ai/workspace-skills')
 const common = useMessages('common')
 const messages = useSkillMessages()
 
 const skill = computed(() => entry.skill)
 const uploaded = computed(() => skill.value.source === 'openpencil')
-/** Skills read from a folder say where; uploads and built-in skills have no folder to name. */
+/** Skills read from a folder or a workspace say where; uploads and built-in skills cannot. */
 const located = computed(() => !uploaded.value && skill.value.source !== 'builtin')
+/** A workspace's skill its editors and administrators may update or remove. */
+const editsWorkspace = computed(() => {
+  const role = skill.value.workspace?.role
+  return role !== undefined && role !== 'viewer'
+})
+/** Workspaces it can go to: any the person shares with, but the one it came from. */
+const targets = computed(() =>
+  skill.value.skillFile === undefined
+    ? []
+    : shareTargets.filter((workspace) => workspace.key !== skill.value.workspace?.key)
+)
 const useDescription = computed(() => {
   if (entry.untrusted) return ai.value.skillsFolderUntrusted
-  if (!entry.sourceEnabled) return ai.value.skillsSourceOff
+  if (!entry.sourceEnabled) {
+    return skill.value.workspace ? shared.value.skillsWorkspaceOff : ai.value.skillsSourceOff
+  }
   if (entry.shadowed) return ai.value.skillsShadowed
   return ai.value.skillsUseDescription
 })
@@ -62,6 +97,18 @@ const useDescription = computed(() => {
               </ul>
             </template>
           </SettingsRow>
+          <SettingsRow v-if="editsWorkspace" :label="shared.skillsUpdateFromFile">
+            <AppButton
+              size="xs"
+              variant="outline"
+              data-test-id="settings-skill-update-from-file"
+              :loading="busyWorkspace === skill.workspace?.key"
+              @click="emit('update')"
+            >
+              <template #leading><icon-lucide-upload class="size-3.5" /></template>
+              {{ shared.skillsUpdateFromFile }}
+            </AppButton>
+          </SettingsRow>
         </SettingsGroup>
         <AppAlert v-if="skill.warnings.length" tone="warning" :heading="ai.skillsWarnings">
           <ul class="flex flex-col gap-0.5">
@@ -71,6 +118,31 @@ const useDescription = computed(() => {
           </ul>
         </AppAlert>
       </SettingsSection>
+      <SettingsSection v-if="targets.length">
+        <template #title>{{ shared.skillsShareTitle }}</template>
+        <template #description>{{ shared.skillsShareDescription }}</template>
+        <SettingsGroup>
+          <SettingsRow
+            v-for="workspace in targets"
+            :key="workspace.key"
+            :label="workspace.name"
+            :description="workspace.host"
+          >
+            <AppButton
+              size="xs"
+              variant="outline"
+              data-test-id="settings-skill-share"
+              :loading="busyWorkspace === workspace.key"
+              :disabled="busyWorkspace !== null"
+              @click="emit('share', workspace)"
+            >
+              <template #leading><icon-lucide-share-2 class="size-3.5" /></template>
+              {{ shared.skillsShareWith({ workspace: workspace.name }) }}
+            </AppButton>
+          </SettingsRow>
+        </SettingsGroup>
+      </SettingsSection>
+      <SkillWorkspaceResult v-if="result" :result="result" />
       <SettingsSection>
         <template #title>{{ ai.skillsInstructions }}</template>
         <div class="rounded border border-border px-4 py-3">
@@ -78,9 +150,9 @@ const useDescription = computed(() => {
         </div>
       </SettingsSection>
     </div>
-    <template v-if="uploaded" #footer-start>
+    <template v-if="uploaded || editsWorkspace" #footer-start>
       <AppButton color="error" variant="link" @click="emit('remove')">{{
-        ai.skillsDelete
+        editsWorkspace ? shared.skillsRemoveFromWorkspace : ai.skillsDelete
       }}</AppButton>
     </template>
     <template #footer>

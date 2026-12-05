@@ -1,0 +1,21 @@
+{
+  "skillsWorkspaceSource": "Espaço de trabalho: {name}",
+  "skillsNoWorkspaceSkills": "Ainda não há habilidades compartilhadas com este espaço de trabalho.",
+  "skillsWorkspaceOff": "As habilidades deste espaço de trabalho estão desativadas.",
+  "skillsShareTitle": "Compartilhar com um espaço de trabalho",
+  "skillsShareDescription": "Todos no espaço de trabalho passam a tê-la no chat de IA do OpenPencil. Uma habilidade com o mesmo nome lá é substituída.",
+  "skillsShareWith": "Compartilhar com {workspace}",
+  "skillsShared": "Compartilhada com {workspace}.",
+  "skillsShareFailed": "Não foi possível compartilhar com {workspace}",
+  "skillsUpdateFromFile": "Atualizar a partir de arquivo…",
+  "skillsRemoveFromWorkspace": "Remover do espaço de trabalho",
+  "skillsRemoveFromWorkspaceDescription": "“{name}” será removida de {workspace} para todos que fazem parte dele.",
+  "skillsRemoveFailed": "Não foi possível remover a habilidade de {workspace}",
+  "skillsChangeSignedOut": "Entre novamente no servidor do espaço de trabalho e tente outra vez.",
+  "skillsChangeForbidden": "Somente editores e administradores do espaço de trabalho podem compartilhar habilidades.",
+  "skillsChangeRejected": "O servidor recusou a habilidade. Uma habilidade pode ter até 2 MB de texto.",
+  "skillsChangeLimit": "O espaço de trabalho já compartilha o máximo de habilidades possível.",
+  "skillsChangeNotFound": "O espaço de trabalho ou a habilidade não existe mais.",
+  "skillsChangeOtherName": "O arquivo contém uma habilidade com outro nome.",
+  "skillsChangeFailed": "Não foi possível acessar o servidor. Tente novamente."
+}

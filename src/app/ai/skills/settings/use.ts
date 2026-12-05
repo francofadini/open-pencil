@@ -6,8 +6,9 @@ import {
   enabledSkills,
   foundSkills,
   projectSkillsFolders,
-  refreshSkills,
+  refreshWorkspaceSkills,
   removeUploadedSkill,
+  skillWorkspaces,
   uploadSkill
 } from '../library'
 import {
@@ -15,11 +16,12 @@ import {
   isSkillsFolderTrusted,
   isSkillSourceEnabled,
   skillPreferenceKey,
-  skillPreferences
+  skillPreferences,
+  skillSourceKey
 } from '../preferences'
 import { HOME_SKILL_SOURCES } from '../sources/home'
 import type { SkillUploadFailure } from '../sources/uploaded'
-import type { Skill, SkillProblem, SkillSourceID } from '../types'
+import type { Skill, SkillProblem, SkillSourceID, SkillWorkspace } from '../types'
 import { requestedSkill } from './request'
 
 export interface SkillListEntry {
@@ -39,6 +41,10 @@ export interface SelectedSkill extends SkillListEntry {
 export interface SkillSourceGroup {
   key: string
   source: SkillSourceID
+  /** The switch it turns on and off: the source's, or one workspace's. */
+  sourceKey: string
+  /** The Cloud workspace whose skills it lists. */
+  workspace: SkillWorkspace | null
   /** The folder it reads, as the user sees it; null for uploads. */
   folder: string | null
   /** On for the chat: switched on, or, for a folder near the document, trusted. */
@@ -67,7 +73,7 @@ export function useSkillsSettings() {
     const offered = new Set(enabledSkills.value)
     const { skills, problems } = foundSkills.value
     const group = (
-      base: Pick<SkillSourceGroup, 'key' | 'source' | 'folder' | 'enabled' | 'trustPath'>,
+      base: Omit<SkillSourceGroup, 'skills' | 'problems'>,
       belongs: (entry: Skill | SkillProblem) => boolean
     ): SkillSourceGroup => ({
       ...base,
@@ -85,14 +91,16 @@ export function useSkillsSettings() {
         {
           key: id,
           source: id,
+          sourceKey: id,
+          workspace: null,
           folder,
           enabled: isSkillSourceEnabled(id, preferences),
           trustPath: null
         },
         (entry) => entry.source === id
       )
-    // Uploads, the document's folders, the user's, then OpenPencil's own: the order a repeated
-    // name resolves in.
+    // Uploads, the document's folders, the user's, the workspaces', then OpenPencil's own: the
+    // order a repeated name resolves in.
     return [
       source('openpencil', null),
       ...projectSkillsFolders.value.map(({ path, location }) =>
@@ -100,6 +108,8 @@ export function useSkillsSettings() {
           {
             key: path,
             source: 'project',
+            sourceKey: 'project',
+            workspace: null,
             folder: location,
             enabled: isSkillsFolderTrusted(path, preferences),
             trustPath: path
@@ -108,6 +118,21 @@ export function useSkillsSettings() {
         )
       ),
       ...HOME_SOURCES.map(({ source: id, folder }) => source(id, folder)),
+      ...skillWorkspaces.value.map((workspace) => {
+        const sourceKey = skillSourceKey({ source: 'workspace', workspace })
+        return group(
+          {
+            key: sourceKey,
+            source: 'workspace',
+            sourceKey,
+            workspace,
+            folder: workspace.host,
+            enabled: isSkillSourceEnabled('workspace', preferences, sourceKey),
+            trustPath: null
+          },
+          (entry) => entry.workspace?.key === workspace.key
+        )
+      }),
       source('builtin', null)
     ]
   })
@@ -125,19 +150,23 @@ export function useSkillsSettings() {
   async function reload() {
     loading.value = true
     try {
-      await refreshSkills()
+      // Asks the workspaces' servers too, which the chat's reads ask at most once a minute.
+      await refreshWorkspaceSkills()
     } finally {
       loading.value = false
     }
   }
 
-  /** The whole source, every skill in it included, as against the skills picked in AI setup. */
-  function setSourceEnabled(source: SkillSourceID, enabled: boolean) {
+  /**
+   * The whole source, or one workspace's skills, every skill in it included, as against the
+   * skills picked in AI setup.
+   */
+  function setSourceEnabled(sourceKey: string, enabled: boolean) {
     const preferences = skillPreferences.value
     skillPreferences.value = {
       ...preferences,
-      sources: { ...preferences.sources, [source]: enabled },
-      pickedSources: { ...preferences.pickedSources, [source]: false }
+      sources: { ...preferences.sources, [sourceKey]: enabled },
+      pickedSources: { ...preferences.pickedSources, [sourceKey]: false }
     }
   }
 

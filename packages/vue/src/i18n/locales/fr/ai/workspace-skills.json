@@ -1,0 +1,21 @@
+{
+  "skillsWorkspaceSource": "Espace de travail : {name}",
+  "skillsNoWorkspaceSkills": "Aucune compétence partagée avec cet espace de travail pour l’instant.",
+  "skillsWorkspaceOff": "Les compétences de cet espace de travail sont désactivées.",
+  "skillsShareTitle": "Partager avec un espace de travail",
+  "skillsShareDescription": "Tous les membres de l’espace de travail l’obtiennent dans le chat IA d’OpenPencil. Une compétence du même nom y est remplacée.",
+  "skillsShareWith": "Partager avec {workspace}",
+  "skillsShared": "Partagée avec {workspace}.",
+  "skillsShareFailed": "Impossible de partager avec {workspace}",
+  "skillsUpdateFromFile": "Mettre à jour depuis un fichier…",
+  "skillsRemoveFromWorkspace": "Retirer de l’espace de travail",
+  "skillsRemoveFromWorkspaceDescription": "« {name} » sera retirée de {workspace} pour tous ses membres.",
+  "skillsRemoveFailed": "Impossible de retirer la compétence de {workspace}",
+  "skillsChangeSignedOut": "Reconnectez-vous au serveur de l’espace de travail, puis réessayez.",
+  "skillsChangeForbidden": "Seuls les éditeurs et administrateurs de l’espace de travail peuvent partager des compétences.",
+  "skillsChangeRejected": "Le serveur a refusé la compétence. Une compétence peut contenir jusqu’à 2 Mo de texte.",
+  "skillsChangeLimit": "L’espace de travail partage déjà autant de compétences que possible.",
+  "skillsChangeNotFound": "L’espace de travail ou la compétence n’existe plus.",
+  "skillsChangeOtherName": "Le fichier contient une compétence portant un autre nom.",
+  "skillsChangeFailed": "Impossible de joindre le serveur. Réessayez."
+}

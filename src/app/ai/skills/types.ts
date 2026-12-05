@@ -1,3 +1,5 @@
+import type { CloudSkillWorkspace } from '@/app/cloud/integration'
+
 /** What a SKILL.md says about itself: its frontmatter and the instructions below it. */
 export interface SkillDefinition {
   name: string
@@ -12,9 +14,13 @@ export interface SkillDefinition {
 
 /**
  * Where skills come from: uploaded to OpenPencil, the folders around the open document, the
- * shared Agent Skills folder, Claude Code's, and the ones OpenPencil ships.
+ * shared Agent Skills folder, Claude Code's, the Cloud workspaces the user is in, and the ones
+ * OpenPencil ships.
  */
-export type SkillSourceID = 'openpencil' | 'project' | 'agents' | 'claude' | 'builtin'
+export type SkillSourceID = 'openpencil' | 'project' | 'agents' | 'claude' | 'workspace' | 'builtin'
+
+/** The Cloud workspace that shares a skill with its members. */
+export type SkillWorkspace = CloudSkillWorkspace
 
 /** Departures from the Agent Skills specification that do not stop a skill loading. */
 export type SkillWarning =
@@ -38,6 +44,10 @@ export interface Skill extends SkillDefinition {
   location: string
   /** The skills folder it was found in, for skills that need it trusted first. */
   skillsFolder?: string
+  /** The workspace that shares it, for a skill from Cloud. */
+  workspace?: SkillWorkspace
+  /** Its SKILL.md as written, for a skill read from one, which sharing sends whole. */
+  skillFile?: string
   /** Files in the skill's folder other than SKILL.md, relative to the folder. */
   files: readonly string[]
   readFile: (path: string) => Promise<string>
@@ -50,6 +60,7 @@ export interface SkillProblem {
   folder: string
   location: string
   skillsFolder?: string
+  workspace?: SkillWorkspace
   error: SkillParseError
 }
 

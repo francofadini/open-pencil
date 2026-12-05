@@ -1,0 +1,21 @@
+{
+  "skillsWorkspaceSource": "Area di lavoro: {name}",
+  "skillsNoWorkspaceSkills": "Nessuna skill condivisa con quest’area di lavoro per ora.",
+  "skillsWorkspaceOff": "Le skill di quest’area di lavoro sono disattivate.",
+  "skillsShareTitle": "Condividi con un’area di lavoro",
+  "skillsShareDescription": "Tutti nell’area di lavoro la ricevono nella chat IA di OpenPencil. Una skill con lo stesso nome viene sostituita.",
+  "skillsShareWith": "Condividi con {workspace}",
+  "skillsShared": "Condivisa con {workspace}.",
+  "skillsShareFailed": "Impossibile condividere con {workspace}",
+  "skillsUpdateFromFile": "Aggiorna da file…",
+  "skillsRemoveFromWorkspace": "Rimuovi dall’area di lavoro",
+  "skillsRemoveFromWorkspaceDescription": "“{name}” verrà rimossa da {workspace} per tutti i suoi membri.",
+  "skillsRemoveFailed": "Impossibile rimuovere la skill da {workspace}",
+  "skillsChangeSignedOut": "Accedi di nuovo al server dell’area di lavoro e riprova.",
+  "skillsChangeForbidden": "Solo editor e amministratori dell’area di lavoro possono condividere skill.",
+  "skillsChangeRejected": "Il server ha rifiutato la skill. Una skill può contenere fino a 2 MB di testo.",
+  "skillsChangeLimit": "L’area di lavoro condivide già il numero massimo di skill.",
+  "skillsChangeNotFound": "L’area di lavoro o la skill non esiste più.",
+  "skillsChangeOtherName": "Il file contiene una skill con un altro nome.",
+  "skillsChangeFailed": "Impossibile raggiungere il server. Riprova."
+}

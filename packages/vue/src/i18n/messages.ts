@@ -4,6 +4,7 @@ import { mapValues } from 'es-toolkit'
 import { i18n } from '#vue/i18n/create'
 import { aiMessageDefaults } from '#vue/i18n/messages/ai'
 import { suggestionMessageDefaults } from '#vue/i18n/messages/ai/suggestions'
+import { workspaceSkillMessageDefaults } from '#vue/i18n/messages/ai/workspace-skills'
 import { automationMessageDefaults } from '#vue/i18n/messages/automation'
 import { cloudMessageDefaults } from '#vue/i18n/messages/cloud/editor'
 import { cloudEmbedMessageDefaults } from '#vue/i18n/messages/cloud/embed'
@@ -57,6 +58,7 @@ import { variableTypeMessageDefaults } from '#vue/i18n/messages/variables/types'
 export const messageDefaults = {
   ai: aiMessageDefaults,
   'ai/suggestions': suggestionMessageDefaults,
+  'ai/workspace-skills': workspaceSkillMessageDefaults,
   automation: automationMessageDefaults,
   'cloud/editor': cloudMessageDefaults,
   'cloud/embed': cloudEmbedMessageDefaults,

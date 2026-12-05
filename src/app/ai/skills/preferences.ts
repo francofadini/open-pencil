@@ -35,8 +35,19 @@ export const skillPreferences = useLocalStorage<SkillPreferences>(
   }
 )
 
+/**
+ * The switch a skill's source has: one per workspace for skills shared on Cloud, since each
+ * workspace lists its own; one per source otherwise.
+ */
+export function skillSourceKey(entry: Pick<Skill, 'source' | 'workspace'>): string {
+  return entry.workspace ? `workspace/${entry.workspace.key}` : entry.source
+}
+
 /** A skill's toggle belongs to its source and folder, so the same name elsewhere keeps its own. */
-export function skillPreferenceKey(skill: Pick<Skill, 'source' | 'name' | 'skillsFolder'>): string {
+export function skillPreferenceKey(
+  skill: Pick<Skill, 'source' | 'name' | 'skillsFolder' | 'workspace'>
+): string {
+  if (skill.workspace) return `${skillSourceKey(skill)}/${skill.name}`
   return skill.skillsFolder === undefined
     ? `${skill.source}/${skill.name}`
     : `${skill.source}/${skill.skillsFolder}/${skill.name}`
@@ -56,11 +67,18 @@ const SOURCES_ON_BY_DEFAULT: Record<SkillSourceID, boolean> = {
   project: true,
   agents: false,
   claude: false,
+  // A workspace's skills are chosen for its members by its editors, as uploads are by the user.
+  workspace: true,
   builtin: true
 }
 
-export function isSkillSourceEnabled(source: SkillSourceID, preferences: SkillPreferences) {
-  return preferences.sources[source] ?? SOURCES_ON_BY_DEFAULT[source]
+/** Whether a source is on; `key` names one switch of a source that has several, a workspace's. */
+export function isSkillSourceEnabled(
+  source: SkillSourceID,
+  preferences: SkillPreferences,
+  key: string = source
+) {
+  return preferences.sources[key] ?? SOURCES_ON_BY_DEFAULT[source]
 }
 
 /**
@@ -87,7 +105,7 @@ export function withPickedSkills(
 
 export function isSkillEnabled(skill: Skill, preferences: SkillPreferences): boolean {
   return (
-    isSkillSourceEnabled(skill.source, preferences) &&
+    isSkillSourceEnabled(skill.source, preferences, skillSourceKey(skill)) &&
     (skill.skillsFolder === undefined || isSkillsFolderTrusted(skill.skillsFolder, preferences)) &&
     (preferences.skills[skillPreferenceKey(skill)] ?? !preferences.pickedSources[skill.source])
   )
