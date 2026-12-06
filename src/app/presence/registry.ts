@@ -11,6 +11,7 @@ import { randomHex } from '@open-pencil/std/random'
 
 import type { RemotePeer } from '@/app/collab/types'
 import type { EditorStore } from '@/app/editor/active-store'
+import { appRuntimeConfig } from '@/app/runtime/config'
 import { appPreferences } from '@/app/settings/preferences/store'
 import { PEER_COLORS } from '@/constants'
 
@@ -177,28 +178,36 @@ function agentCursor(agent: AgentPresence, color: Color, pageId: string): Tracke
   ]
 }
 
+// cowork shows the assistant's work, not a marker for it; the view still follows it.
+const hideAgentCursors = appRuntimeConfig.profile === 'cowork'
+
 /** Draw everyone working on the page on screen: people, their agents, and ours. */
 export function refreshCursors(store: EditorStore): void {
   const { agents, peers } = presenceOf(store)
   const pageId = store.state.currentPageId
-  showCursors(store, [
-    ...peers.value.flatMap((peer): TrackedCursor[] => [
-      ...(peer.cursor?.pageId === pageId
-        ? [
-            {
-              id: `person:${peer.clientId}`,
-              kind: 'person' as const,
-              name: peer.name,
-              color: peer.color,
-              ...peer.cursor,
-              selection: peer.selection
-            }
-          ]
-        : []),
-      ...peer.agents.flatMap((agent) => agentCursor(agent, peer.color, pageId))
-    ]),
-    ...agents.value.flatMap((agent) => agentCursor(agent, localAgentColor(store, agent.id), pageId))
-  ])
+  showCursors(
+    store,
+    [
+      ...peers.value.flatMap((peer): TrackedCursor[] => [
+        ...(peer.cursor?.pageId === pageId
+          ? [
+              {
+                id: `person:${peer.clientId}`,
+                kind: 'person' as const,
+                name: peer.name,
+                color: peer.color,
+                ...peer.cursor,
+                selection: peer.selection
+              }
+            ]
+          : []),
+        ...peer.agents.flatMap((agent) => agentCursor(agent, peer.color, pageId))
+      ]),
+      ...agents.value.flatMap((agent) =>
+        agentCursor(agent, localAgentColor(store, agent.id), pageId)
+      )
+    ].filter((cursor) => !hideAgentCursors || cursor.kind !== 'agent')
+  )
   autoFollow(store)
   keepFollowing(store)
 }

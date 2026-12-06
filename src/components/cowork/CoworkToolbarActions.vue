@@ -9,6 +9,7 @@ import { useEditorCommands } from '@open-pencil/vue/editor/commands'
 import { useMessages } from '@open-pencil/vue/i18n'
 
 import { exportCurrentPage } from '@/app/cowork/export'
+import { coworkToolbarCompact } from '@/app/cowork/profile'
 import { useEditorStore } from '@/app/editor/active-store'
 import { toast } from '@/app/shell/ui'
 import ToolButton from '@/components/toolbar/ToolButton.vue'
@@ -63,15 +64,19 @@ function present() {
       @click="download"
     />
   </Tip>
-  <ToolbarButton
-    data-test-id="cowork-present"
-    :class="[
-      'ms-0.5 flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border-none bg-accent px-3 text-xs font-medium text-on-accent transition-opacity hover:opacity-90',
-      focusStyles.ring
-    ]"
-    @click="present"
-  >
-    <icon-lucide-play class="size-3.5" />
-    {{ slides.present }}
-  </ToolbarButton>
+  <Tip :label="slides.present" :disabled="!coworkToolbarCompact">
+    <ToolbarButton
+      data-test-id="cowork-present"
+      :aria-label="slides.present"
+      :class="[
+        'ms-0.5 flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border-none bg-accent text-xs font-medium text-on-accent transition-opacity hover:opacity-90',
+        coworkToolbarCompact ? 'w-8 justify-center' : 'px-3',
+        focusStyles.ring
+      ]"
+      @click="present"
+    >
+      <icon-lucide-play class="size-3.5" />
+      <span v-if="!coworkToolbarCompact">{{ slides.present }}</span>
+    </ToolbarButton>
+  </Tip>
 </template>

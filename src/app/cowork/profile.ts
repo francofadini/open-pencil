@@ -2,7 +2,8 @@
 // by cowork, with the assistant doing the drawing. The editor there keeps the canvas, pages and
 // layers, the Brand Kit, and the tools to look and comment; everything else is cowork's or gone.
 // Without the flag nothing here runs, and the editor is the same as upstream's.
-import { shallowRef, watch } from 'vue'
+import { useElementSize } from '@vueuse/core'
+import { computed, shallowRef, watch, type MaybeRefOrGetter } from 'vue'
 
 import type { Tool } from '@open-pencil/core'
 import { forceDesktopLayout } from '@open-pencil/vue/editor/viewport-kind'
@@ -18,6 +19,27 @@ export const COWORK_TOOLS: ReadonlySet<Tool> = new Set<Tool>(['SELECT', 'HAND', 
 
 /** Whether the person hid the left panel; undo, redo, and showing it again then float. */
 export const coworkPanelHidden = shallowRef(false)
+
+/** How wide the canvas is, in pixels, so the chrome floating over it can make room. */
+export const coworkCanvasWidth = shallowRef(0)
+/** Below this canvas width the minimap would sit on the toolbar, so it goes. */
+const COWORK_MINIMAP_MIN_CANVAS_PX = 640
+/** Below this canvas width Present shows only its icon. */
+const COWORK_COMPACT_TOOLBAR_CANVAS_PX = 420
+
+export const coworkMinimapFits = computed(
+  () => !coworkProfile || coworkCanvasWidth.value >= COWORK_MINIMAP_MIN_CANVAS_PX
+)
+export const coworkToolbarCompact = computed(
+  () => coworkCanvasWidth.value < COWORK_COMPACT_TOOLBAR_CANVAS_PX
+)
+
+/** Keeps `coworkCanvasWidth` on the canvas `area`; nothing happens outside cowork. */
+export function trackCoworkCanvas(area: MaybeRefOrGetter<HTMLElement | null>): void {
+  if (!coworkProfile) return
+  const { width } = useElementSize(area)
+  watch(width, (value) => (coworkCanvasWidth.value = value), { immediate: true })
+}
 
 /** The width cowork's left panel keeps however narrow the editor gets, in pixels. */
 const COWORK_SIDEBAR_MIN_PX = 180

@@ -32,6 +32,7 @@ import { useViewportKind } from '@open-pencil/vue/editor/viewport-kind'
 import { autoLayoutValueAnchor, type AutoLayoutValueField } from '@open-pencil/vue/shared/input'
 
 import { useAIChat } from '@/app/ai/chat/use'
+import { coworkMinimapFits, coworkProfile, trackCoworkCanvas } from '@/app/cowork/profile'
 import { useEditorStore } from '@/app/editor/active-store'
 import { useCanvasCollaborationAwareness } from '@/app/editor/canvas/collaboration-awareness'
 import { createCanvasContextSelection } from '@/app/editor/canvas/context-selection'
@@ -72,6 +73,7 @@ const canvasRef = ref<HTMLCanvasElement | null>(null)
 const isActivePane = computed(() => !paneId || store.activePaneId.value === paneId)
 const area = useTemplateRef<HTMLElement>('area')
 const followView = useFollowView(area)
+trackCoworkCanvas(area)
 
 function activatePane() {
   if (paneId) store.setActivePane(paneId)
@@ -309,7 +311,8 @@ const minimapShown = computed(
     store.state.showUI &&
     !isMobile.value &&
     paneProfile.value.editChrome &&
-    paneProfile.value.minimap
+    paneProfile.value.minimap &&
+    coworkMinimapFits.value
 )
 
 const eyedropperLoupe = useEyedropperLoupe(store, canvasRef, () => isActivePane.value)
@@ -417,7 +420,7 @@ const cursor = computed(() =>
           </PopoverPortal>
         </AppPopoverRoot>
         <FollowFrame
-          v-if="isActivePane && followView.label.value"
+          v-if="isActivePane && followView.label.value && !coworkProfile"
           :followed="followView.label.value"
           @stop="followView.stop"
         />
