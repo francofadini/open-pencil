@@ -7,6 +7,8 @@ export type AutomationDocumentSummary = {
   /** What the document is: a design, a FigJam board, or a slides deck. */
   kind: DocumentKind
   path?: string
+  /** The key a framing page opened it under (cowork: its path in the project). */
+  key?: string
   active: boolean
   current_page_id: string
   current_page_name: string

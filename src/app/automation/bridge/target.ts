@@ -1,6 +1,7 @@
 import type { AutomationDocumentSummary } from '@open-pencil/core/tools'
 import { isRecord, type UnknownRecord } from '@open-pencil/std/records'
 
+import { embedKeyOf } from '@/app/document/io/embed-keys'
 import type { EditorStore } from '@/app/editor/active-store'
 import { getTabById, getTabForStore, getTabsSnapshot, type Tab } from '@/app/tabs'
 
@@ -91,7 +92,7 @@ export function listAutomationDocuments(activeStore: EditorStore): AutomationDoc
     const pages = tab.store.graph.getPages().map((page) => ({ id: page.id, name: page.name }))
     const currentPage = tab.store.graph.getNode(tab.store.state.currentPageId)
     const path = tab.store.getDocumentFilePath()
-    return {
+    const summary: AutomationDocumentSummary = {
       id: tab.id,
       name: tab.store.state.documentName,
       kind: tab.store.state.documentKind,
@@ -101,6 +102,10 @@ export function listAutomationDocuments(activeStore: EditorStore): AutomationDoc
       current_page_name: currentPage?.name ?? '',
       pages
     }
+    // A document a framing page opened carries the page's key (cowork: its project path).
+    const key = embedKeyOf(tab.store)
+    if (key) summary.key = key
+    return summary
   })
 }
 

@@ -13,7 +13,7 @@ const JSON_REQUIRE = /\brequire\((['"])([^'"]+\.json)\1\)/g
  * Some dependencies, such as css-tree, read JSON with `createRequire(import.meta.url)`, which looks
  * for the file beside the bundle at run time; reading it with an import puts it inside instead.
  */
-const inlineRequiredJson: Rolldown.Plugin = {
+export const inlineRequiredJson: Rolldown.Plugin = {
   name: 'cowork:inline-required-json',
   transform: {
     filter: { code: 'createRequire(import.meta.url)' },

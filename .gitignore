@@ -105,6 +105,7 @@ dist-widget/
 dist-e2e/
 dist-cowork/
 dist-cowork-bridge/
+dist-cowork-headless/
 openpencil-cowork.tar.gz
 
 # SwiftPM output of desktop Swift packages built by hand

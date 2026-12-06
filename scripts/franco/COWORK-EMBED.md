@@ -10,7 +10,9 @@ it through. Built from the `cowork` branch of `francofadini/open-pencil` by
   no Cloud, no usage stats.
 - `bridge/`: `openpencil-mcp-http.mjs`, the MCP server with every dependency inside, and the
   WebAssembly files it loads from beside itself (`taffy.wasm`, `canvaskit.wasm`, `harfbuzz.wasm`).
-  Keep them in the same folder.
+  Keep them in the same folder. `openpencil-headless.mjs` beside it reads, draws, and comments on
+  a design without the editor ([Without the editor](#without-the-editor)), with the fonts in
+  `core/assets/`.
 
 ## Framing the editor
 
@@ -141,3 +143,24 @@ It listens on `127.0.0.1:$PORT` only:
 
 Not inside: the HTML engine's WebAssembly, so tools that read HTML on the server side fail;
 agents' design tools run in the editor and are unaffected.
+
+`list_documents` (through `/rpc`: `{ "command": "list_documents", "args": {} }`) gives each open
+document's `key`, as the page opened it, so the server can tell whether a file is open in the
+editor and send it a tool call with that document's `id`:
+`{ "command": "tool", "args": { "name": "add_comment", "args": { … }, "document_id": "<id>" } }`.
+
+## Without the editor
+
+`ELECTRON_RUN_AS_NODE=1 <electron> bridge/openpencil-headless.mjs` (or Node 22 or later) reads one
+JSON request per line on stdin and writes one answer per line on stdout, in order, until stdin
+closes: `{ "id", "ok": true, "result" }`, or `{ "id", "ok": false, "reason", "message" }` with
+`reason` one of `not-found`, `unreadable`, `no-page`, `no-thread`. It keeps the last document it
+read while its file is unchanged. Fonts are the machine's, then Google Fonts and Fontsource as the
+editor loads them; text in a font it cannot get is drawn in a stand-in.
+
+| `command` | Other fields | `result` |
+| --- | --- | --- |
+| `pages` | `file` | `{ pages: [{ id, name }] }` |
+| `render` | `file, pageId, width, output` | Writes the page as a JPG `width` pixels wide (longest side at most 4096) to `output`: `{ image: { width, height }, bounds: { x, y, width, height }, scale, missingFonts }`, `bounds` in canvas units, so an image point is `bounds.x + px / scale`; `{ image: null, missingFonts }` when the page draws nothing. |
+| `comments` | `file` | `{ comments }`: each thread not deleted, `{ id, number, pageId, x, y, author, text, createdAt, resolved, replies: [{ id, author, text, createdAt }] }`, `x, y` where its pin is now. |
+| `comment` | `file, output, author, action` | Writes the document with the change to `output` (the caller replaces the file): `{ threadId, comments }`. `action` is `{ type: 'add', pageId, x, y, text }` (pinned on the layer under the point, as the Comment tool does), `{ type: 'reply', threadId, text }`, or `{ type: 'resolve', threadId, resolved }`. Comments carry `author` as a person's. |

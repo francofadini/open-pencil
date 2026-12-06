@@ -14,6 +14,7 @@ import {
 } from '@open-pencil/embed'
 import type { DocumentKind } from '@open-pencil/scene-graph'
 
+import { setEmbedKey } from '@/app/document/io/embed-keys'
 import { documentFileName } from '@/app/document/io/names'
 import type { DocumentKeeper } from '@/app/document/io/types'
 
@@ -91,6 +92,7 @@ export function startEmbedderBridge<Document extends EmbeddedDocument>(
       (edited) => connection.tell('edited', { edited, key })
     )
     documents.set(key, { document, stopWatching })
+    setEmbedKey(document, key)
     latest = document
     connection.tell('opened', { name: document.state.documentName, key })
   }
