@@ -48,6 +48,15 @@ describe('FIG thumbnail subject', () => {
     expect(documentThumbnailSubject(graph)).toEqual({ pageId, nodeIds: [first.id] })
   })
 
+  test('passes over a skipped first slide', () => {
+    const graph = createDocumentGraph('slides', 'light')
+    const pageId = graph.getPages()[0].id
+    const [first] = slideRows(graph, pageId).flat()
+    const second = graph.createNode('SLIDE', first.parentId ?? '', { name: '2' })
+    graph.updateNode(first.id, { slide: { skipped: true, notes: '', transition: null } })
+    expect(documentThumbnailSubject(graph)).toEqual({ pageId, nodeIds: [second.id] })
+  })
+
   test('draws a design page whole', () => {
     const graph = createDocumentGraph('design', 'light')
     expect(documentThumbnailSubject(graph)).toEqual({ pageId: graph.getPages()[0].id })

@@ -38,7 +38,7 @@ const menuUI = useMenuUI({ content: 'min-w-44' })
 
 async function download(format: CoworkExportFormat) {
   try {
-    await exportCurrentPage(store, format)
+    if (!(await exportCurrentPage(store, format))) toast.info(cowork.value.nothingToDownload)
   } catch (error) {
     console.error('[cowork] Export failed', error)
     toast.error(cowork.value.exportFailed)

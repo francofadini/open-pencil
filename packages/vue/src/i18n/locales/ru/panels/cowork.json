@@ -15,5 +15,6 @@
   "download": "Скачать",
   "downloadAs": "Скачать как {format}",
   "exportFailed": "Не удалось скачать файл. Попробуйте ещё раз.",
+  "nothingToDownload": "Пока нечего скачивать.",
   "you": "Вы"
 }

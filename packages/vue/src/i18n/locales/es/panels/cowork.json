@@ -15,5 +15,6 @@
   "download": "Descargar",
   "downloadAs": "Descargar como {format}",
   "exportFailed": "No se pudo descargar el archivo. Probá de nuevo.",
+  "nothingToDownload": "No hay nada para descargar todavía.",
   "you": "Vos"
 }

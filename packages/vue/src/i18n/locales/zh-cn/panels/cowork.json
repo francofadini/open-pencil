@@ -15,5 +15,6 @@
   "download": "下载",
   "downloadAs": "下载为 {format}",
   "exportFailed": "无法下载文件。请重试。",
+  "nothingToDownload": "暂时还没有可下载的内容。",
   "you": "你"
 }

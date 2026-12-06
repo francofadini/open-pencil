@@ -8,6 +8,7 @@ import { formatShortcut, type useEditorCommands } from '@open-pencil/vue/editor/
 import type { MenuEntry } from '@open-pencil/vue/editor/menu-model'
 
 import { coworkContextMenu } from '@/app/cowork/menu'
+import { coworkProfile } from '@/app/cowork/profile'
 import type { CanvasContextTarget } from '@/app/editor/canvas/context-selection'
 import type { createCanvasMenuActions } from '@/app/editor/canvas/menu/actions'
 import {
@@ -18,7 +19,6 @@ import {
   type CanvasContextActionId,
   type CanvasContextActionMeta
 } from '@/app/editor/canvas/menu/registry'
-import { appRuntimeConfig } from '@/app/runtime/config'
 import { appMenuShortcutLabel } from '@/app/shell/menu/shortcut'
 
 type CanvasMenuActions = ReturnType<typeof createCanvasMenuActions>
@@ -248,6 +248,6 @@ export function useCanvasContextMenu(
       { ...current, canVectorizeImage: current.hasSelection && actions.canVectorizeImage() },
       { ...sources(), actions }
     )
-    return appRuntimeConfig.profile === 'cowork' ? coworkContextMenu(entries) : entries
+    return coworkProfile ? coworkContextMenu(entries) : entries
   })
 }

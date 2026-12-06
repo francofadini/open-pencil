@@ -15,5 +15,6 @@
   "download": "다운로드",
   "downloadAs": "{format}(으)로 다운로드",
   "exportFailed": "파일을 다운로드하지 못했습니다. 다시 시도해 주세요.",
+  "nothingToDownload": "아직 다운로드할 항목이 없습니다.",
   "you": "나"
 }

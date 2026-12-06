@@ -78,8 +78,8 @@ export async function cacheRecentFileThumbnail(path: string, bytes: Uint8Array):
 const RECENT_FILE_COVER = { width: 800, height: 450 }
 
 /**
- * Draws `graph`'s thumbnail as a Home card shows it: the layer chosen with Set as thumbnail, or
- * else its cover page. Null when there is nothing to draw.
+ * Draws `graph`'s thumbnail as a Home card shows it: the layer chosen with Set as thumbnail, else
+ * a presentation's first slide, or else its cover page. Null when there is nothing to draw.
  */
 export function drawHomeCardCover(
   graph: SceneGraph,

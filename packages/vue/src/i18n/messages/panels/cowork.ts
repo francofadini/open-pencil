@@ -30,6 +30,8 @@ export const coworkPanelMessageDefaults = {
   /** A format in the download menu: PNG, JPG, PDF or SVG. */
   downloadAs: params('Download as {format}'),
   exportFailed: 'The file could not be downloaded. Try again.',
+  /** A download from a page with nothing on it yet. */
+  nothingToDownload: 'There is nothing to download yet.',
   /** The author of the person's comments until cowork says who they are. */
   you: 'You'
 } as const

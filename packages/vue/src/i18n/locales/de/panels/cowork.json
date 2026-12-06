@@ -15,5 +15,6 @@
   "download": "Herunterladen",
   "downloadAs": "Als {format} herunterladen",
   "exportFailed": "Die Datei konnte nicht heruntergeladen werden. Versuche es erneut.",
+  "nothingToDownload": "Es gibt noch nichts zum Herunterladen.",
   "you": "Du"
 }

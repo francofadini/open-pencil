@@ -4,7 +4,7 @@ import type { MenuEntry } from '@open-pencil/vue/editor/menu-model'
 /**
  * What cowork's right-click menus keep, on the canvas and in the layers panel: the clipboard,
  * duplicate and delete, front and back, group, lock, flip, and the presentation's thumbnail.
- * The Comment tool's menu and a guide's keep their own entries, all but showing and hiding.
+ * The Comment tool's menu keeps Lock and hiding comments, and a guide's keeps Remove guide.
  */
 const COWORK_MENU_TEST_IDS: ReadonlySet<string> = new Set([
   'context-copy',

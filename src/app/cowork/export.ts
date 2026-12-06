@@ -1,5 +1,5 @@
-import { resolveEditorProfile } from '@open-pencil/core'
 import { BUILTIN_IO_FORMATS, IORegistry, type ExportTarget } from '@open-pencil/core/io'
+import { slideRows, slideSettings } from '@open-pencil/scene-graph/slides'
 
 import { getExportBytes } from '@/app/document/export/files'
 import { downloadBlob } from '@/app/document/io/browser'
@@ -14,15 +14,39 @@ const PICTURE_SCALE = 2
 
 const io = new IORegistry(BUILTIN_IO_FORMATS)
 
+/** What `coworkExportTarget` reads of the editor: the document and what is on screen. */
+export type CoworkExportView = {
+  graph: EditorStore['graph']
+  state: Pick<EditorStore['state'], 'selectedIds' | 'currentPageId' | 'focusedSlideId'>
+}
+
 /**
- * What a download takes: the selection when there is one, else the page on screen. A
- * presentation's PDF is every slide, whatever is selected.
+ * What a download takes: the selection when there is one, else the page on screen. In a
+ * presentation the page is its slide grid, so it takes the slide on screen instead, else the
+ * first one not skipped, as the file's thumbnail does; and its PDF is every slide, whatever is
+ * selected.
  */
-export function coworkExportTarget(store: EditorStore, format: CoworkExportFormat): ExportTarget {
-  if (format === 'pdf' && resolveEditorProfile(store.state).filmstrip) return { scope: 'document' }
-  const selected = [...store.state.selectedIds]
+export function coworkExportTarget(
+  { graph, state }: CoworkExportView,
+  format: CoworkExportFormat
+): ExportTarget {
+  const slides = slideRows(graph, state.currentPageId).flat()
+  if (format === 'pdf' && slides.length > 0) return { scope: 'document' }
+  const selected = [...state.selectedIds]
   if (selected.length > 0) return { scope: 'selection', nodeIds: selected }
-  return { scope: 'page', pageId: store.state.currentPageId }
+  const slide =
+    slides.find((node) => node.id === state.focusedSlideId) ??
+    slides.find((node) => !slideSettings(node)?.skipped) ??
+    slides.at(0)
+  if (slide) return { scope: 'node', nodeId: slide.id }
+  return { scope: 'page', pageId: state.currentPageId }
+}
+
+/** Whether `target` has anything to draw: an empty page has not; a slide, even blank, has. */
+export function coworkExportHasContent(graph: EditorStore['graph'], target: ExportTarget): boolean {
+  if (target.scope === 'page') return (graph.getNode(target.pageId)?.childIds.length ?? 0) > 0
+  if (target.scope === 'selection') return target.nodeIds.length > 0
+  return true
 }
 
 function exportName(store: EditorStore, target: ExportTarget): string {
@@ -37,15 +61,16 @@ function exportName(store: EditorStore, target: ExportTarget): string {
 
 /**
  * Downloads what the person looks at in `format` with the editor's own exporters: pictures at
- * twice their size. It is a plain download, not a save dialog, which a framed editor cannot open.
+ * twice their size; false, with nothing downloaded, when there is nothing to draw. It is a plain download, not a save dialog, which a framed editor cannot open.
  */
 export async function exportCurrentPage(
   store: EditorStore,
   format: CoworkExportFormat
-): Promise<void> {
+): Promise<boolean> {
   const renderer = store.renderer
   if (!renderer) throw new Error('The canvas has not drawn yet')
   const target = coworkExportTarget(store, format)
+  if (!coworkExportHasContent(store.graph, target)) return false
   const raster = format === 'png' || format === 'jpg'
   const result = await io.exportContent(
     format,
@@ -58,4 +83,5 @@ export async function exportCurrentPage(
     `${exportName(store, target)}.${result.extension}`,
     result.mimeType
   )
+  return true
 }
