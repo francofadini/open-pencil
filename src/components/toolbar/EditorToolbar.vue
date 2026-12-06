@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+
 import { useViewportKind } from '@open-pencil/vue/editor/viewport-kind'
 import { ToolbarRoot } from '@open-pencil/vue/primitives/Toolbar'
 
-import { coworkProfile } from '@/app/cowork/profile'
+import { coworkProfile, coworkToolbarUI } from '@/app/cowork/profile'
 import { useEditorStore } from '@/app/editor/active-store'
 import { useToolbarCanvasRoom, type ToolbarDock } from '@/app/editor/toolbar/dock'
 import { appPreferences, updateToolbarDock } from '@/app/settings/preferences/store'
@@ -26,7 +28,10 @@ const { toolLabels, toolShortcuts, items, tools, actions, hiddenActions, customi
 useToolbarCanvasRoom(store, () => (isMobile.value ? PHONE_DOCK : appPreferences.value.toolbarDock))
 
 const flyoutMenuCls = useMenuUI({ content: 'min-w-32' })
-const toolbarUI = { flyoutContent: flyoutMenuCls.content }
+const toolbarUI = computed(() => ({
+  flyoutContent: flyoutMenuCls.content,
+  ...(coworkProfile ? coworkToolbarUI.value : {})
+}))
 </script>
 
 <template>

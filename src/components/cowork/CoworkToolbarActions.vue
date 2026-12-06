@@ -9,7 +9,7 @@ import { useEditorCommands } from '@open-pencil/vue/editor/commands'
 import { useMessages } from '@open-pencil/vue/i18n'
 
 import { exportCurrentPage } from '@/app/cowork/export'
-import { coworkToolbarCompact, coworkToolbarCramped } from '@/app/cowork/profile'
+import { coworkToolbarCompact, coworkToolbarCramped, coworkToolbarUI } from '@/app/cowork/profile'
 import { useEditorStore } from '@/app/editor/active-store'
 import { toast } from '@/app/shell/ui'
 import ToolButton from '@/components/toolbar/ToolButton.vue'
@@ -50,29 +50,29 @@ function present() {
   <ToolbarSeparator
     :class="[coworkToolbarCompact ? 'mx-0.5' : 'mx-1', 'my-1.5 w-px self-stretch bg-border']"
   />
-  <!-- Where even tight buttons do not fit, zooming and downloading wait for a wider panel. -->
-  <template v-if="!coworkToolbarCramped">
-    <Tip :label="commands.zoomToFit">
-      <ToolButton
-        data-test-id="cowork-zoom-fit"
-        :icon="IconScan"
-        :label="commands.zoomToFit"
-        @click="getCommand('view.zoomFit').run()"
-      />
-    </Tip>
-    <Tip :label="cowork.exportPicture">
-      <ToolButton
-        data-test-id="cowork-export"
-        :icon="IconDownload"
-        :label="cowork.exportPicture"
-        @click="download"
-      />
-    </Tip>
-  </template>
+  <Tip :label="commands.zoomToFit">
+    <ToolButton
+      data-test-id="cowork-zoom-fit"
+      :icon="IconScan"
+      :label="commands.zoomToFit"
+      :ui="coworkToolbarUI"
+      @click="getCommand('view.zoomFit').run()"
+    />
+  </Tip>
+  <Tip :label="cowork.exportPicture">
+    <ToolButton
+      data-test-id="cowork-export"
+      :icon="IconDownload"
+      :label="cowork.exportPicture"
+      :ui="coworkToolbarUI"
+      @click="download"
+    />
+  </Tip>
   <ToolbarButton
     data-test-id="cowork-present"
     :class="[
-      'ms-0.5 flex h-8 cursor-pointer items-center rounded-lg border-none bg-accent text-xs font-medium whitespace-nowrap text-on-accent transition-opacity hover:opacity-90',
+      'ms-0.5 flex cursor-pointer items-center rounded-lg border-none bg-accent text-xs font-medium whitespace-nowrap text-on-accent transition-opacity hover:opacity-90',
+      coworkToolbarCramped ? 'h-7' : 'h-8',
       coworkToolbarCompact ? 'gap-1 px-2' : 'gap-1.5 px-3',
       focusStyles.ring
     ]"

@@ -6,13 +6,15 @@ export const coworkPanelMessageDefaults = {
   openBrandKit: 'Open the Brand Kit',
   /** The Brand Kit tab before the project has one. */
   noBrandKit: 'This project has no Brand Kit yet.',
+  /** Under the empty Brand Kit tab: where to get one. */
+  noBrandKitHint: 'The assistant can build it for you: ask for it in the chat.',
   colors: 'Colors',
   /** The Brand Kit's text styles. */
-  text: 'Text',
+  text: 'Fonts',
   /** The Brand Kit's logos: its components named like a logo. */
   logo: 'Logo',
   /** The Brand Kit's components, which a click places on the design. */
-  components: 'Components',
+  components: 'Pieces',
   /** Places a Brand Kit component on the design, by its name. */
   insertComponent: 'Add to the design',
   hidePanel: 'Hide panel',

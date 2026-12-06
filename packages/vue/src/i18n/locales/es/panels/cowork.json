@@ -2,6 +2,7 @@
   "brandKit": "Brand Kit",
   "openBrandKit": "Abrir el Brand Kit",
   "noBrandKit": "Este proyecto todavía no tiene Brand Kit.",
+  "noBrandKitHint": "El asistente puede armarlo por vos: pedíselo en el chat.",
   "colors": "Colores",
   "text": "Letras",
   "logo": "Logo",

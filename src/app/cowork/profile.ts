@@ -10,6 +10,7 @@ import type { Tool } from '@open-pencil/core'
 import { PAGE_DEFAULT_BACKGROUNDS } from '@open-pencil/core/constants'
 import { forceDesktopLayout } from '@open-pencil/vue/editor/viewport-kind'
 
+import { applyCoworkLocale } from '@/app/cowork/appearance'
 import { appRuntimeConfig } from '@/app/runtime/config'
 import { resolvedAppTheme } from '@/app/shell/theme'
 import { activeTab } from '@/app/tabs'
@@ -27,7 +28,7 @@ export const coworkPanelHidden = shallowRef(false)
 export const coworkCanvasWidth = shallowRef(0)
 /** Below this canvas width the toolbar tightens its spacing; every label stays. */
 const COWORK_COMPACT_TOOLBAR_CANVAS_PX = 420
-/** Below this canvas width even the tight toolbar would be cut, so it keeps only the tools and Present. */
+/** Below this canvas width the toolbar's buttons get smaller too, so all of them still fit. */
 const COWORK_CRAMPED_TOOLBAR_CANVAS_PX = 340
 
 export const coworkToolbarCompact = computed(
@@ -35,6 +36,12 @@ export const coworkToolbarCompact = computed(
 )
 export const coworkToolbarCramped = computed(
   () => coworkCanvasWidth.value > 0 && coworkCanvasWidth.value < COWORK_CRAMPED_TOOLBAR_CANVAS_PX
+)
+/** Class overrides for the toolbar's slots in a cramped canvas: smaller buttons, closer together. */
+export const coworkToolbarUI = computed(() =>
+  coworkToolbarCramped.value
+    ? { dock: 'max-w-[calc(100%-1rem)]', bar: 'gap-0', button: 'size-7' }
+    : {}
 )
 
 /** Keeps `coworkCanvasWidth` on the canvas `area`; nothing happens outside cowork. */
@@ -46,17 +53,32 @@ export function trackCoworkCanvas(area: MaybeRefOrGetter<HTMLElement | null>): v
 
 /** The width cowork's left panel keeps however narrow the editor gets, in pixels. */
 const COWORK_SIDEBAR_MIN_PX = 180
+/** The left panel's width until the person drags it, in pixels. */
+const COWORK_SIDEBAR_DEFAULT_PX = 200
 /** The most of the editor's width the left panel may take, in percent: the canvas keeps the rest. */
-const COWORK_SIDEBAR_MAX_PERCENT = 50
+const COWORK_SIDEBAR_MAX_PERCENT = 35
+
+/** The left panel's width the person dragged it to, in percent; null until they do. */
+export const coworkPanelSize = shallowRef<number | null>(null)
 
 /**
  * How wide cowork's left panel may get, in percent of the editor's `width` as the splitter
- * counts: never narrower than its pages and layers need, never more than half.
+ * counts: never narrower than its pages and layers need nor more than about a third, and the
+ * width it starts at.
  */
-export function coworkSidebarBounds(width: number): { minimum: number; maximum: number } {
-  if (width <= 0) return { minimum: 10, maximum: COWORK_SIDEBAR_MAX_PERCENT }
-  const minimum = Math.min(COWORK_SIDEBAR_MAX_PERCENT, (COWORK_SIDEBAR_MIN_PX * 100) / width)
-  return { minimum, maximum: COWORK_SIDEBAR_MAX_PERCENT }
+export function coworkSidebarBounds(width: number): {
+  minimum: number
+  maximum: number
+  preferred: number
+} {
+  const maximum = COWORK_SIDEBAR_MAX_PERCENT
+  if (width <= 0) return { minimum: 10, maximum, preferred: 20 }
+  const percent = (px: number) => Math.min(maximum, (px * 100) / width)
+  return {
+    minimum: percent(COWORK_SIDEBAR_MIN_PX),
+    maximum,
+    preferred: percent(COWORK_SIDEBAR_DEFAULT_PX)
+  }
 }
 
 /**
@@ -67,6 +89,9 @@ export function coworkSidebarBounds(width: number): { minimum: number; maximum: 
  */
 export function startCoworkProfile(): void {
   forceDesktopLayout()
+  // cowork can name its language in the address, so the first screen is already in it.
+  const locale = new URLSearchParams(window.location.search).get('locale')
+  if (locale) applyCoworkLocale(locale)
   watch(
     () => activeTab.value?.store,
     (store) => {

@@ -15,6 +15,7 @@ import { useMessages } from '@open-pencil/vue/i18n'
 import { useSceneComputed } from '@open-pencil/vue/internal/scene-computed'
 import { useFlatReorderDrag } from '@open-pencil/vue/shared/drag'
 
+import { coworkProfile } from '@/app/cowork/profile'
 import { useEditorStore } from '@/app/editor/active-store'
 import { useSlideThumbnails } from '@/app/editor/slides/thumbnails'
 import IconButton from '@/components/ui/button/IconButton.vue'
@@ -203,6 +204,7 @@ function label(slide: SceneNode): string {
     <div :class="base.header()">
       <span :class="base.title()">{{ messages.slides }}</span>
       <IconButton
+        v-if="!coworkProfile"
         :label="onStage ? messages.gridView : messages.slideView"
         data-test-id="slides-toggle-view"
         :disabled="slides.length === 0"

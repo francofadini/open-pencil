@@ -183,6 +183,9 @@ async function insert(entry: (typeof assets.value)[number]) {
         </div>
       </section>
     </template>
-    <p v-else data-test-id="cowork-no-brand-kit" class="text-muted">{{ cowork.noBrandKit }}</p>
+    <div v-else data-test-id="cowork-no-brand-kit" class="flex flex-col gap-1 text-muted">
+      <p>{{ cowork.noBrandKit }}</p>
+      <p>{{ cowork.noBrandKitHint }}</p>
+    </div>
   </section>
 </template>

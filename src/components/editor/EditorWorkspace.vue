@@ -11,7 +11,12 @@ import { useViewportKind } from '@open-pencil/vue/editor/viewport-kind'
 import { useMessages } from '@open-pencil/vue/i18n'
 
 import { floatingChatOpen, propertiesTab } from '@/app/ai/chat/panel'
-import { coworkPanelHidden, coworkProfile, coworkSidebarBounds } from '@/app/cowork/profile'
+import {
+  coworkPanelHidden,
+  coworkPanelSize,
+  coworkProfile,
+  coworkSidebarBounds
+} from '@/app/cowork/profile'
 import { provideTabEditorStore } from '@/app/editor/active-store'
 import { appRuntimeConfig } from '@/app/runtime/config'
 import { interfaceScaleFactor } from '@/app/shell/interface-scale'
@@ -79,7 +84,13 @@ const sidebarMaximum = computed(() => {
 // Constraints may temporarily widen either sidebar without changing the user's preference.
 const preferredLayout = ref(loadEditorLayout())
 const leftSize = computed(() =>
-  clamp(preferredLayout.value[0], sidebarMinimum.value, sidebarMaximum.value)
+  clamp(
+    coworkProfile
+      ? (coworkPanelSize.value ?? coworkSidebarBounds(workspaceWidth.value).preferred)
+      : preferredLayout.value[0],
+    sidebarMinimum.value,
+    sidebarMaximum.value
+  )
 )
 const rightSize = computed(() =>
   clamp(preferredLayout.value[2], sidebarMinimum.value, sidebarMaximum.value)
@@ -98,6 +109,11 @@ function finishResize() {
   if (!interaction) return
   const size = displayedLayout[interaction.sidebar]
   if (size === undefined || Math.abs(size - interaction.startSize) < LAYOUT_TOLERANCE) return
+  // cowork's panel keeps its width for this session, apart from the editor's saved layout.
+  if (coworkProfile) {
+    coworkPanelSize.value = size
+    return
+  }
   // The opposite sidebar may be constrained; do not save its temporary width too.
   const layout: [number, number, number] = [preferredLayout.value[0], 0, preferredLayout.value[2]]
   layout[interaction.sidebar] = size
@@ -241,7 +257,7 @@ const { pending: roomPending } = useRoomActions()
             <MotionTimeline />
           </SplitterPanel>
         </template>
-        <template v-if="notesShown">
+        <template v-if="notesShown && !coworkProfile">
           <SplitterResizeHandle
             data-test-id="slide-notes-splitter-handle"
             :class="verticalSplitterStyles.handle()"

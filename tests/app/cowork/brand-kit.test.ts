@@ -63,9 +63,12 @@ describe('the Brand Kit tab', () => {
 })
 
 describe('cowork’s left panel', () => {
-  test('keeps its pixels in a narrow editor and at most half of a wide one', () => {
-    expect(coworkSidebarBounds(400)).toEqual({ minimum: 45, maximum: 50 })
-    expect(coworkSidebarBounds(1800)).toEqual({ minimum: 10, maximum: 50 })
-    expect(coworkSidebarBounds(200)).toEqual({ minimum: 50, maximum: 50 })
+  test('starts at 200 px, keeps 180 px, and takes at most 35% of the editor', () => {
+    expect(coworkSidebarBounds(1000)).toEqual({ minimum: 18, maximum: 35, preferred: 20 })
+    // A 540 px panel: about a third for the panel, the rest for the canvas and its toolbar.
+    const panel = coworkSidebarBounds(540)
+    expect(panel.minimum).toBeCloseTo(33.33)
+    expect([panel.maximum, panel.preferred]).toEqual([35, 35])
+    expect(coworkSidebarBounds(400)).toEqual({ minimum: 35, maximum: 35, preferred: 35 })
   })
 })
