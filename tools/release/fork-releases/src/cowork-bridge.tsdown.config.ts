@@ -5,7 +5,7 @@ import { resolve } from 'node:path'
 
 import { defineConfig, type Rolldown } from 'tsdown'
 
-const root = resolve(import.meta.dirname, '../..')
+const root = resolve(import.meta.dirname, '../../../..')
 
 const JSON_REQUIRE = /\brequire\((['"])([^'"]+\.json)\1\)/g
 

@@ -18,7 +18,7 @@ if [[ "${1:-}" != "--skip-packages" ]]; then
 fi
 
 VITE_OPENPENCIL_CLOUD=off bunx vite build --mode cowork
-bunx tsdown --config scripts/franco/cowork-bridge.tsdown.config.ts
+bunx tsdown --config tools/release/fork-releases/src/cowork-bridge.tsdown.config.ts
 
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
