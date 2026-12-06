@@ -6,6 +6,7 @@ import { computed } from 'vue'
 import { useMessages } from '@open-pencil/vue/i18n'
 
 import { DEFAULT_COLLAB_STATE, useCollabInjected } from '@/app/collab/use'
+import { coworkProfile } from '@/app/cowork/profile'
 import { useActiveEditorStoreRef } from '@/app/editor/active-store'
 import { follow, presenceOf } from '@/app/presence/registry'
 import type { FollowTarget } from '@/app/presence/types'
@@ -51,7 +52,7 @@ function followTarget(target: FollowTarget | null) {
 </script>
 
 <template>
-  <HoverCardRoot v-if="people.length > 0" :open-delay="350" :close-delay="150">
+  <HoverCardRoot v-if="people.length > 0 && !coworkProfile" :open-delay="350" :close-delay="150">
     <HoverCardTrigger as-child>
       <slot />
     </HoverCardTrigger>

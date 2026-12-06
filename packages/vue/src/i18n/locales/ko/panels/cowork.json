@@ -4,10 +4,12 @@
   "noBrandKit": "이 프로젝트에는 아직 Brand Kit이 없습니다.",
   "colors": "색상",
   "text": "텍스트",
+  "logo": "로고",
   "components": "컴포넌트",
-  "insertComponent": "캔버스에 추가",
+  "insertComponent": "디자인에 추가",
   "hidePanel": "패널 숨기기",
   "showPanel": "패널 표시",
   "exportPicture": "이미지로 다운로드",
-  "exportFailed": "이미지를 다운로드하지 못했습니다. 다시 시도해 주세요."
+  "exportFailed": "이미지를 다운로드하지 못했습니다. 다시 시도해 주세요.",
+  "you": "나"
 }

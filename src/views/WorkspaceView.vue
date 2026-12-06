@@ -334,12 +334,15 @@ onUnmounted(() => {
   <div data-test-id="editor-root" class="flex h-screen w-screen flex-col">
     <!-- First, because on the desktop it can be the window's title bar (`src/app/shell/title-bar`). -->
     <TabBar v-if="!coworkProfile" />
-    <CloudMovingBanner />
-    <FileApiBanner v-if="!coworkProfile" />
-    <ColorSpaceBanner />
-    <CloudCreditsBanner />
-    <CloudEditorUpdateBanner />
-    <CloudCommunityBanner />
+    <!-- cowork speaks to the person itself; the editor's notices stay out of its panel. -->
+    <template v-if="!coworkProfile">
+      <CloudMovingBanner />
+      <FileApiBanner />
+      <ColorSpaceBanner />
+      <CloudCreditsBanner />
+      <CloudEditorUpdateBanner />
+      <CloudCommunityBanner />
+    </template>
     <RenameSelectionDialog />
     <CommandPalette />
     <HomeWorkspace

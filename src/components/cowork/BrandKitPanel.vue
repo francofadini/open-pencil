@@ -6,34 +6,38 @@ import { cycleSafeParent } from '@open-pencil/scene-graph/instances'
 import { focusStyles } from '@open-pencil/theme'
 import { useMessages } from '@open-pencil/vue/i18n'
 
-import { askForBrandKitFile, brandKit } from '@/app/cowork/brand-kit'
+import { askForBrandKitFile, brandKit, LOGO_NAME } from '@/app/cowork/brand-kit'
 import { useEditorStore } from '@/app/editor/active-store'
 import { useLibraryService } from '@/app/libraries'
 import AssetThumbnail from '@/components/assets-panel/AssetThumbnail.vue'
 import Tip from '@/components/ui/overlay/Tip.vue'
-import { ASSET_GRID_THUMBNAIL_SIZE } from '@/constants'
+import { ASSET_GRID_THUMBNAIL_SIZE, ASSET_LIST_THUMBNAIL_SIZE } from '@/constants'
 
 /**
- * cowork's Brand Kit tab: the colors, text styles, and components of the project's Brand Kit
- * library alone, and a link to its own file, which cowork opens.
+ * cowork's Brand Kit tab: the colors, text styles, logos, and components of the project's Brand
+ * Kit library alone, and a link to its own file, which cowork opens. A click on a logo or a
+ * component places it on the design.
  */
 const editor = useEditorStore()
 const service = useLibraryService()
 const cowork = useMessages('panels/cowork')
 const inserting = ref<string | null>(null)
 
-const components = computed(() => {
+const assets = computed(() => {
   const kit = brandKit.value
   if (!kit) return []
   return service.enabledAssets.value.filter((entry) => entry.libraryId === kit.libraryId)
 })
+/** The kit's logos, by their names, shown apart from the rest of its components. */
+const logos = computed(() => assets.value.filter((entry) => LOGO_NAME.test(entry.asset.name)))
+const components = computed(() => assets.value.filter((entry) => !LOGO_NAME.test(entry.asset.name)))
 
 onMounted(() => {
   void service.refresh(editor)
 })
 
 /** Places the component in the middle of the view, as the Assets panel does. */
-async function insert(entry: (typeof components.value)[number]) {
+async function insert(entry: (typeof assets.value)[number]) {
   if (inserting.value) return
   inserting.value = entry.asset.key
   try {
@@ -122,6 +126,31 @@ async function insert(entry: (typeof components.value)[number]) {
             <span class="shrink-0 text-3xs text-muted">{{ text.fontFamily }}</span>
           </li>
         </ul>
+      </section>
+
+      <section v-if="logos.length > 0">
+        <h2 class="mb-2 text-2xs font-semibold text-muted">{{ cowork.logo }}</h2>
+        <div class="flex flex-wrap gap-2">
+          <Tip v-for="entry in logos" :key="entry.asset.key" :label="entry.asset.name">
+            <button
+              type="button"
+              data-test-id="cowork-brand-kit-logo"
+              :aria-busy="inserting === entry.asset.key"
+              :aria-label="`${cowork.insertComponent}: ${entry.asset.name}`"
+              :class="[
+                'flex size-10 cursor-pointer items-center justify-center overflow-hidden rounded-full border border-border bg-hover p-0',
+                focusStyles.ring
+              ]"
+              @click="insert(entry)"
+            >
+              <AssetThumbnail
+                :png="entry.asset.thumbnail"
+                :alt="entry.asset.name"
+                :size="ASSET_LIST_THUMBNAIL_SIZE"
+              />
+            </button>
+          </Tip>
+        </div>
       </section>
 
       <section v-if="components.length > 0">

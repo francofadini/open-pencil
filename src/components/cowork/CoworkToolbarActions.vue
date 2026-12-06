@@ -9,7 +9,7 @@ import { useEditorCommands } from '@open-pencil/vue/editor/commands'
 import { useMessages } from '@open-pencil/vue/i18n'
 
 import { exportCurrentPage } from '@/app/cowork/export'
-import { coworkToolbarCompact } from '@/app/cowork/profile'
+import { coworkToolbarCompact, coworkToolbarCramped } from '@/app/cowork/profile'
 import { useEditorStore } from '@/app/editor/active-store'
 import { toast } from '@/app/shell/ui'
 import ToolButton from '@/components/toolbar/ToolButton.vue'
@@ -47,36 +47,38 @@ function present() {
 </script>
 
 <template>
-  <ToolbarSeparator class="mx-1 my-1.5 w-px self-stretch bg-border" />
-  <Tip :label="commands.zoomToFit">
-    <ToolButton
-      data-test-id="cowork-zoom-fit"
-      :icon="IconScan"
-      :label="commands.zoomToFit"
-      @click="getCommand('view.zoomFit').run()"
-    />
-  </Tip>
-  <Tip :label="cowork.exportPicture">
-    <ToolButton
-      data-test-id="cowork-export"
-      :icon="IconDownload"
-      :label="cowork.exportPicture"
-      @click="download"
-    />
-  </Tip>
-  <Tip :label="slides.present" :disabled="!coworkToolbarCompact">
-    <ToolbarButton
-      data-test-id="cowork-present"
-      :aria-label="slides.present"
-      :class="[
-        'ms-0.5 flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border-none bg-accent text-xs font-medium text-on-accent transition-opacity hover:opacity-90',
-        coworkToolbarCompact ? 'w-8 justify-center' : 'px-3',
-        focusStyles.ring
-      ]"
-      @click="present"
-    >
-      <icon-lucide-play class="size-3.5" />
-      <span v-if="!coworkToolbarCompact">{{ slides.present }}</span>
-    </ToolbarButton>
-  </Tip>
+  <ToolbarSeparator
+    :class="[coworkToolbarCompact ? 'mx-0.5' : 'mx-1', 'my-1.5 w-px self-stretch bg-border']"
+  />
+  <!-- Where even tight buttons do not fit, zooming and downloading wait for a wider panel. -->
+  <template v-if="!coworkToolbarCramped">
+    <Tip :label="commands.zoomToFit">
+      <ToolButton
+        data-test-id="cowork-zoom-fit"
+        :icon="IconScan"
+        :label="commands.zoomToFit"
+        @click="getCommand('view.zoomFit').run()"
+      />
+    </Tip>
+    <Tip :label="cowork.exportPicture">
+      <ToolButton
+        data-test-id="cowork-export"
+        :icon="IconDownload"
+        :label="cowork.exportPicture"
+        @click="download"
+      />
+    </Tip>
+  </template>
+  <ToolbarButton
+    data-test-id="cowork-present"
+    :class="[
+      'ms-0.5 flex h-8 cursor-pointer items-center rounded-lg border-none bg-accent text-xs font-medium whitespace-nowrap text-on-accent transition-opacity hover:opacity-90',
+      coworkToolbarCompact ? 'gap-1 px-2' : 'gap-1.5 px-3',
+      focusStyles.ring
+    ]"
+    @click="present"
+  >
+    <icon-lucide-play class="size-3.5" />
+    {{ slides.present }}
+  </ToolbarButton>
 </template>

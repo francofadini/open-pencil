@@ -32,7 +32,7 @@ import { useViewportKind } from '@open-pencil/vue/editor/viewport-kind'
 import { autoLayoutValueAnchor, type AutoLayoutValueField } from '@open-pencil/vue/shared/input'
 
 import { useAIChat } from '@/app/ai/chat/use'
-import { coworkMinimapFits, coworkProfile, trackCoworkCanvas } from '@/app/cowork/profile'
+import { coworkProfile, trackCoworkCanvas } from '@/app/cowork/profile'
 import { useEditorStore } from '@/app/editor/active-store'
 import { useCanvasCollaborationAwareness } from '@/app/editor/canvas/collaboration-awareness'
 import { createCanvasContextSelection } from '@/app/editor/canvas/context-selection'
@@ -311,8 +311,7 @@ const minimapShown = computed(
     store.state.showUI &&
     !isMobile.value &&
     paneProfile.value.editChrome &&
-    paneProfile.value.minimap &&
-    coworkMinimapFits.value
+    paneProfile.value.minimap
 )
 
 const eyedropperLoupe = useEyedropperLoupe(store, canvasRef, () => isActivePane.value)

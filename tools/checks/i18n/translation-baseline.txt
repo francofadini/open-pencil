@@ -951,3 +951,9 @@ pt-br:panels/cowork.brandKit
 ru:panels/cowork.brandKit
 zh-cn:panels/cowork.brandKit
 de:panels/cowork.text
+de:panels/cowork.logo
+es:panels/cowork.logo
+fr:panels/cowork.logo
+it:panels/cowork.logo
+pl:panels/cowork.logo
+pt-br:panels/cowork.logo

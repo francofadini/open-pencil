@@ -4,10 +4,12 @@
   "noBrandKit": "Ce projet n’a pas encore de Brand Kit.",
   "colors": "Couleurs",
   "text": "Texte",
+  "logo": "Logo",
   "components": "Composants",
-  "insertComponent": "Ajouter au canevas",
+  "insertComponent": "Ajouter au design",
   "hidePanel": "Masquer le panneau",
   "showPanel": "Afficher le panneau",
   "exportPicture": "Télécharger en image",
-  "exportFailed": "L’image n’a pas pu être téléchargée. Réessayez."
+  "exportFailed": "L’image n’a pas pu être téléchargée. Réessayez.",
+  "you": "Vous"
 }

@@ -9,13 +9,17 @@ export const coworkPanelMessageDefaults = {
   colors: 'Colors',
   /** The Brand Kit's text styles. */
   text: 'Text',
-  /** The Brand Kit's components, which a click places on the canvas. */
+  /** The Brand Kit's logos: its components named like a logo. */
+  logo: 'Logo',
+  /** The Brand Kit's components, which a click places on the design. */
   components: 'Components',
-  /** Places a Brand Kit component on the canvas, by its name. */
-  insertComponent: 'Add to the canvas',
+  /** Places a Brand Kit component on the design, by its name. */
+  insertComponent: 'Add to the design',
   hidePanel: 'Hide panel',
   showPanel: 'Show panel',
   /** Downloads the page in front as a picture. */
   exportPicture: 'Download as picture',
-  exportFailed: 'The picture could not be downloaded. Try again.'
+  exportFailed: 'The picture could not be downloaded. Try again.',
+  /** The author of the person's comments until cowork says who they are. */
+  you: 'You'
 } as const

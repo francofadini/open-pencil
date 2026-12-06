@@ -150,7 +150,7 @@ const { pending: roomPending } = useRoomActions()
 
 <template>
   <!-- The document's own fonts, so the notice follows its tab and goes with it. -->
-  <FontStatusBanner />
+  <FontStatusBanner v-if="!coworkProfile" />
   <div v-if="roomPending" :key="'room-' + tab.id" class="relative flex flex-1 overflow-hidden">
     <ActiveRoomOverlay />
   </div>

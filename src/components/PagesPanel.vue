@@ -9,6 +9,7 @@ import { useMessages } from '@open-pencil/vue/i18n'
 import { PageListRoot } from '@open-pencil/vue/primitives/PageList'
 import { useFlatReorderDrag } from '@open-pencil/vue/shared/drag'
 
+import { coworkProfile } from '@/app/cowork/profile'
 import { useActiveEditorStoreRef } from '@/app/editor/active-store'
 import { presenceByPage } from '@/app/presence/registry'
 import { appPreferences } from '@/app/settings/preferences/store'
@@ -153,7 +154,10 @@ function setupPageRowRef(
                     <icon-lucide-file :class="pageStyles(pg, currentPageId).icon()" />
                     <span :class="pageStyles(pg, currentPageId).label()">{{ pg.name }}</span>
                     <span :class="pageStyles(pg, currentPageId).trailing()">
-                      <PresenceMarkers :entries="pagePresence.get(pg.id) ?? []" />
+                      <PresenceMarkers
+                        v-if="!coworkProfile"
+                        :entries="pagePresence.get(pg.id) ?? []"
+                      />
                       <PageIssueBadge :counts="pageIssues(pg.id)" />
                     </span>
                   </button>

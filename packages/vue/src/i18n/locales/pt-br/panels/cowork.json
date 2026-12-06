@@ -4,10 +4,12 @@
   "noBrandKit": "Este projeto ainda não tem Brand Kit.",
   "colors": "Cores",
   "text": "Texto",
+  "logo": "Logo",
   "components": "Componentes",
-  "insertComponent": "Adicionar à tela",
+  "insertComponent": "Adicionar ao design",
   "hidePanel": "Ocultar painel",
   "showPanel": "Mostrar painel",
   "exportPicture": "Baixar como imagem",
-  "exportFailed": "Não foi possível baixar a imagem. Tente de novo."
+  "exportFailed": "Não foi possível baixar a imagem. Tente de novo.",
+  "you": "Você"
 }

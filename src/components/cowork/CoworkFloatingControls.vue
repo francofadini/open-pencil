@@ -34,8 +34,6 @@ function showPanel() {
     >
       <icon-lucide-panel-left-open class="size-3.5" />
     </IconButton>
-    <div :class="['flex', chip]">
-      <CoworkHistoryButtons size="sm" />
-    </div>
+    <CoworkHistoryButtons size="sm" :button-class="chip" />
   </div>
 </template>

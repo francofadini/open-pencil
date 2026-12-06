@@ -3,12 +3,15 @@
 // layers, the Brand Kit, and the tools to look and comment; everything else is cowork's or gone.
 // Without the flag nothing here runs, and the editor is the same as upstream's.
 import { useElementSize } from '@vueuse/core'
+import { isEqual } from 'es-toolkit'
 import { computed, shallowRef, watch, type MaybeRefOrGetter } from 'vue'
 
 import type { Tool } from '@open-pencil/core'
+import { PAGE_DEFAULT_BACKGROUNDS } from '@open-pencil/core/constants'
 import { forceDesktopLayout } from '@open-pencil/vue/editor/viewport-kind'
 
 import { appRuntimeConfig } from '@/app/runtime/config'
+import { resolvedAppTheme } from '@/app/shell/theme'
 import { activeTab } from '@/app/tabs'
 
 /** Whether the page framing the editor asked for cowork's trimmed editor. */
@@ -22,16 +25,16 @@ export const coworkPanelHidden = shallowRef(false)
 
 /** How wide the canvas is, in pixels, so the chrome floating over it can make room. */
 export const coworkCanvasWidth = shallowRef(0)
-/** Below this canvas width the minimap would sit on the toolbar, so it goes. */
-const COWORK_MINIMAP_MIN_CANVAS_PX = 640
-/** Below this canvas width Present shows only its icon. */
+/** Below this canvas width the toolbar tightens its spacing; every label stays. */
 const COWORK_COMPACT_TOOLBAR_CANVAS_PX = 420
+/** Below this canvas width even the tight toolbar would be cut, so it keeps only the tools and Present. */
+const COWORK_CRAMPED_TOOLBAR_CANVAS_PX = 340
 
-export const coworkMinimapFits = computed(
-  () => !coworkProfile || coworkCanvasWidth.value >= COWORK_MINIMAP_MIN_CANVAS_PX
-)
 export const coworkToolbarCompact = computed(
   () => coworkCanvasWidth.value < COWORK_COMPACT_TOOLBAR_CANVAS_PX
+)
+export const coworkToolbarCramped = computed(
+  () => coworkCanvasWidth.value > 0 && coworkCanvasWidth.value < COWORK_CRAMPED_TOOLBAR_CANVAS_PX
 )
 
 /** Keeps `coworkCanvasWidth` on the canvas `area`; nothing happens outside cowork. */
@@ -58,7 +61,9 @@ export function coworkSidebarBounds(width: number): { minimum: number; maximum: 
 
 /**
  * Shapes the editor for cowork: the desktop layout at any width, since cowork's panel can be
- * narrower than a phone, and only cowork's tools in every document it shows.
+ * narrower than a phone, only cowork's tools in every document it shows, and around the design
+ * the neutral gray of cowork's theme, whatever page color the file keeps. Only the view changes:
+ * the file keeps its page color.
  */
 export function startCoworkProfile(): void {
   forceDesktopLayout()
@@ -68,6 +73,16 @@ export function startCoworkProfile(): void {
       if (store && store.state.hostRestrictions.tools !== COWORK_TOOLS) {
         store.setHostRestrictions({ tools: COWORK_TOOLS })
       }
+    },
+    { immediate: true }
+  )
+  watch(
+    [() => activeTab.value?.store, () => activeTab.value?.store.state.pageColor, resolvedAppTheme],
+    ([store, , theme]) => {
+      const gray = PAGE_DEFAULT_BACKGROUNDS[theme]
+      if (!store || isEqual(store.state.pageColor, gray)) return
+      store.state.pageColor = { ...gray }
+      store.requestRepaint()
     },
     { immediate: true }
   )

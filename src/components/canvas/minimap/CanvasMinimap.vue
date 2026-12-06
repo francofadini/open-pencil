@@ -10,6 +10,7 @@ import { getAxisAlignedWorldBounds } from '@open-pencil/scene-graph/coordinate'
 import { unionVisualBounds, type VisualBounds } from '@open-pencil/scene-graph/geometry'
 import { useMessages } from '@open-pencil/vue/i18n'
 
+import { coworkProfile } from '@/app/cowork/profile'
 import { useEditorStore } from '@/app/editor/active-store'
 import {
   boundsOnMinimap,
@@ -249,12 +250,14 @@ function onWheel(event: WheelEvent) {
         data-canvas-overlay="minimap"
         role="img"
         :aria-label="menuText.minimap"
-        class="absolute inset-e-3 bottom-3 z-10 cursor-pointer touch-none overflow-hidden rounded-lg bg-panel select-none"
-        :class="
+        class="absolute inset-e-3 z-10 cursor-pointer touch-none overflow-hidden rounded-lg bg-panel select-none"
+        :class="[
+          // cowork's toolbar floats at the bottom at every width; the minimap stacks above it.
+          coworkProfile ? 'bottom-16' : 'bottom-3',
           lightPage
             ? 'shadow-[0_0_0_1px_rgb(0_0_0/0.1),0_2px_6px_rgb(0_0_0/0.08)]'
             : 'shadow-(--floating-bar-shadow)'
-        "
+        ]"
         :style="{ width: `${size.width}px`, height: `${size.height}px` }"
         @pointerdown="onPointerDown"
         @pointermove="onPointerMove"

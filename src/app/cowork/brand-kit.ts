@@ -2,6 +2,7 @@
 // library every time the file is saved and every time the editor starts, so the editor's copy,
 // which lives in the browser's storage, never falls behind the file.
 import { createEventHook } from '@vueuse/core'
+import { uniq } from 'es-toolkit'
 import { shallowRef } from 'vue'
 
 import { readFigFile } from '@open-pencil/core/io/formats/fig'
@@ -83,12 +84,13 @@ export interface BrandKitCard {
 
 /** The most swatches the card shows. */
 const CARD_COLORS = 6
-const LOGO_NAME = /\blogo/i
+/** Names that mark a logo, such as "Logo" or "logo-dark". */
+export const LOGO_NAME = /\blogo/i
 
 /** The card for the Brand Kit in `graph`, which publishes `componentCount` components. */
 export function brandKitCard(graph: SceneGraph, componentCount: number): BrandKitCard {
   const { colors, texts } = brandKitSummary(graph)
-  const fonts = [...new Set(texts.map((text) => text.fontFamily))]
+  const fonts = uniq(texts.map((text) => text.fontFamily))
   let hasLogo = false
   for (const node of graph.getAllNodes()) {
     if (LOGO_NAME.test(node.name)) {

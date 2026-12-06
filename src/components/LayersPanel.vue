@@ -68,6 +68,23 @@ const splitterStyles = tv(splitterTheme)({ direction: 'vertical' })
     </div>
     <BrandKitPanel v-if="activePanel === 'assets' && coworkProfile" />
     <AssetsPanel v-else-if="activePanel === 'assets'" />
+    <!-- In cowork the pages take the room they need and the layers start right under them. -->
+    <div
+      v-else-if="coworkProfile && !filmstrip"
+      data-test-id="cowork-layers"
+      class="flex min-h-0 flex-1 flex-col overflow-hidden"
+    >
+      <div class="flex max-h-[40%] shrink-0 flex-col border-b border-border pb-1">
+        <PagesPanel />
+      </div>
+      <header
+        data-test-id="layers-header"
+        class="shrink-0 px-3 py-2 text-2xs font-semibold text-surface"
+      >
+        {{ panels.layers }}
+      </header>
+      <LayerTree data-test-id="layers-tree" />
+    </div>
     <SplitterGroup
       v-else
       direction="vertical"

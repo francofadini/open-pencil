@@ -4,10 +4,12 @@
   "noBrandKit": "Ten projekt nie ma jeszcze Brand Kitu.",
   "colors": "Kolory",
   "text": "Tekst",
+  "logo": "Logo",
   "components": "Komponenty",
-  "insertComponent": "Dodaj do obszaru roboczego",
+  "insertComponent": "Dodaj do projektu",
   "hidePanel": "Ukryj panel",
   "showPanel": "Pokaż panel",
   "exportPicture": "Pobierz jako obraz",
-  "exportFailed": "Nie udało się pobrać obrazu. Spróbuj ponownie."
+  "exportFailed": "Nie udało się pobrać obrazu. Spróbuj ponownie.",
+  "you": "Ty"
 }
