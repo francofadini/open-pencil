@@ -1,0 +1,95 @@
+# OpenPencil for cowork
+
+This archive holds the OpenPencil editor as cowork frames it, and the MCP bridge its agents reach
+it through. Built from the `cowork` branch of `francofadini/open-pencil` by
+`scripts/franco/cowork-release.sh`; `VERSION` names the commit.
+
+- `editor/`: the editor, built for the address `/canvas-editor/` (Vite `base`). Serve every file
+  under that prefix as it is, `.wasm` as `application/wasm`, with any unknown path under the prefix
+  answered by `editor/index.html`. Hashed files in `editor/assets/` never change. No service worker,
+  no Cloud, no usage stats.
+- `bridge/`: `openpencil-mcp-http.mjs`, the MCP server with every dependency inside, and the
+  WebAssembly files it loads from beside itself (`taffy.wasm`, `canvaskit.wasm`, `harfbuzz.wasm`).
+  Keep them in the same folder.
+
+## Framing the editor
+
+```
+<iframe src="<origin>/canvas-editor/?embedder=<page origin>&profile=cowork">
+```
+
+- `embedder` is the page's origin: `http(s)://host[:port]`, or with `profile=cowork` also an app's
+  own scheme such as `t3code://app`, compared as written with each message's origin.
+- `profile=cowork` gives the trimmed editor: no tabs, Home, menus, right panel, Share, Code, or AI
+  chat; the left panel is Layers | Brand Kit and can be hidden; the toolbar is Move, Hand, Comment,
+  then Zoom to fit, Download as picture (PNG of the page at 2x), and Present; the desktop layout at
+  any width. Without it the editor is upstream's.
+
+Talk to it with `connectOpenPencil(iframe, { save })` from `@open-pencil/embed` (this branch's
+version), or post the same messages yourself: `{ openpencil: 1, id, method, params }`, answered
+with `{ openpencil: 1, reply: id, result }` or `{ ..., error }`; events are
+`{ openpencil: 1, event, data }`. Files travel as `File` objects.
+
+### Page → frame (requests)
+
+| Method | Params | What it does |
+| --- | --- | --- |
+| `connect` | `{}` | Answers once the frame listens. |
+| `open` | `{ file: File, save?: boolean, key?: string }` | Opens the file. With `key` (cowork: the project-relative path, e.g. `.canvas/flyer.fig`) the document gets its own hidden tab; opening a key already open only shows it (the file is not read again). With `save`, its saves go to the page's `save`, and keyed documents autosave about 3 s after the last edit. |
+| `create` | `{ kind: 'design' \| 'board' \| 'slides', name: string, key?: string }` | A blank document of that kind called `name`, kept by the page; the frame calls `save` with its first file at once. A key already open is only shown. |
+| `close` | `{ key: string }` | Closes that document's tab without saving. |
+| `export` | `{}` | Answers `{ file }`: the last opened or shown document as `.fig`. |
+| `automation` | `{ url: 'ws(s)://…', token: string }` | Connects the editor to the MCP bridge at `url` (cowork: `ws(s)://<its origin>/canvas-bridge`) with the app token. Asking again with the same url and token takes the bridge back if another editor took it (call it when your window regains focus); a different url or token replaces the connection. |
+| `publishLibrary` | `{ file: File, libraryId: string, name: string }` | Publishes the `.fig` as a library (a new revision each call), enables it in every open document and in each document opened or created later, and shows it in the Brand Kit tab. |
+| `appearance` | `{ theme: 'light' \| 'dark', cssVars?: Record<'--name', string> }` | Sets the editor's theme and CSS custom properties on its root (e.g. `--font-sans`, `--color-accent`, `--color-on-accent`). Variables left out of a later call are removed. |
+
+### Frame → page
+
+| Message | Data | Meaning |
+| --- | --- | --- |
+| request `save` | `{ file: File, key?: string }` | Keep this file for the document with that key. Answer `{}` once written; throw to tell the frame it was not kept. |
+| event `ready` | `{}` | The frame started listening (connect again). |
+| event `opened` | `{ name: string, key?: string }` | A document is shown. |
+| event `edited` | `{ edited: boolean, key?: string }` | That document has, or no longer has, unsaved edits. |
+| event `openBrandKit` | `{}` | The person clicked "Open the Brand Kit" in the Brand Kit tab. |
+
+Agents' calls that name no document go to the document in front (in cowork, the one the page
+showed last), not to the one the agent session used before.
+
+## Running the bridge
+
+```
+PORT=<free port> \
+OPENPENCIL_MCP_AUTH_TOKEN=<server token> \
+OPENPENCIL_MCP_APP_TOKEN=<app token> \
+OPENPENCIL_MCP_SOCKET=<state dir>/mcp.sock \
+OPENPENCIL_MCP_DISCOVERY_PATH=<state dir>/mcp.json \
+OPENPENCIL_MCP_ROOT=<an empty dir> \
+OPENPENCIL_MCP_EXIT_ON_STDIN_CLOSE=1 \
+OPENPENCIL_MCP_DISABLED_TOOLS=open_document,create_document,close_document,list_recent_documents,eval \
+node bridge/openpencil-mcp-http.mjs
+```
+
+Node 22 or later, or Electron as Node (`ELECTRON_RUN_AS_NODE=1 <electron> bridge/openpencil-mcp-http.mjs`).
+It listens on `127.0.0.1:$PORT` only:
+
+- `GET /health`: `{ status: 'ok' | 'no_app', version, … }`, no token needed.
+- WebSocket on any path: the editor's connection (proxy cowork's `/canvas-bridge` to `ws://127.0.0.1:$PORT/`). It registers with the app token; a newer registration closes the older editor's socket with code 4000, and that editor waits for `automation` again or for its window's focus instead of retrying.
+- `/mcp`: Streamable HTTP MCP for agents, with `Authorization: Bearer <client token>`, where the
+  client token is `mcpClientToken(serverToken)` from `@open-pencil/mcp` (`mcp` scope only). The
+  server token works too and reaches everything (`/rpc`, `/files`): keep it inside cowork.
+
+| Variable | Meaning |
+| --- | --- |
+| `PORT` | TCP port (default 7600; `0` turns TCP off). |
+| `OPENPENCIL_MCP_AUTH_TOKEN` | The server token (every scope). Unset: one is made up; empty: no auth. |
+| `OPENPENCIL_MCP_APP_TOKEN` | A token that can only register as the editor. |
+| `OPENPENCIL_MCP_SOCKET` | Unix socket path. Set it, or it takes the desktop app's default. |
+| `OPENPENCIL_MCP_DISCOVERY_PATH` | Where `mcp.json` is written. Set it, or it takes the desktop app's default and its agents land in cowork's editor. |
+| `OPENPENCIL_MCP_ROOT` | The only folder file tools may touch. |
+| `OPENPENCIL_MCP_EXIT_ON_STDIN_CLOSE` | `1`: exit when stdin closes (keep a pipe open from the parent). |
+| `OPENPENCIL_MCP_DISABLED_TOOLS` | Comma-separated tool names to leave out. |
+| `OPENPENCIL_MCP_APP_TIMEOUT_MS`, `OPENPENCIL_MCP_SESSION_IDLE_TIMEOUT_MS`, `OPENPENCIL_MCP_SCOPE`, `OPENPENCIL_MCP_CORS_ORIGIN`, `OPENPENCIL_MCP_TOKENLESS_CLIENTS`, `OPENPENCIL_MCP_EVAL` | As upstream (`--help`). |
+
+Not inside: the HTML engine's WebAssembly, so tools that read HTML on the server side fail;
+agents' design tools run in the editor and are unaffected.
