@@ -30,6 +30,7 @@ import menu from './menu.json'
 import pages from './pages.json'
 import panels from './panels.json'
 import panelsBehaviours from './panels/behaviours.json'
+import panelsCowork from './panels/cowork.json'
 import panelsLibraries from './panels/libraries.json'
 import panelsMotion from './panels/motion.json'
 import panelsPickers from './panels/pickers.json'
@@ -79,6 +80,7 @@ export default {
   pages,
   panels,
   'panels/behaviours': panelsBehaviours,
+  'panels/cowork': panelsCowork,
   'panels/libraries': panelsLibraries,
   'panels/motion': panelsMotion,
   'panels/pickers': panelsPickers,

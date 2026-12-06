@@ -2,9 +2,11 @@
 import { useViewportKind } from '@open-pencil/vue/editor/viewport-kind'
 import { ToolbarRoot } from '@open-pencil/vue/primitives/Toolbar'
 
+import { coworkProfile } from '@/app/cowork/profile'
 import { useEditorStore } from '@/app/editor/active-store'
 import { useToolbarCanvasRoom, type ToolbarDock } from '@/app/editor/toolbar/dock'
 import { appPreferences, updateToolbarDock } from '@/app/settings/preferences/store'
+import CoworkToolbarActions from '@/components/cowork/CoworkToolbarActions.vue'
 import { toolIcons } from '@/components/icons'
 import { useToolbarContents } from '@/components/toolbar/contents'
 import DesktopToolbar from '@/components/toolbar/DesktopToolbar.vue'
@@ -52,6 +54,9 @@ const toolbarUI = { flyoutContent: flyoutMenuCls.content }
       >
         <template #action="{ action, side, align }">
           <ToolbarAction :action="action" :side="side" :align="align" :ui="toolbarUI" />
+        </template>
+        <template v-if="coworkProfile" #end>
+          <CoworkToolbarActions />
         </template>
         <template #hidden="{ side, align }">
           <ToolbarAction

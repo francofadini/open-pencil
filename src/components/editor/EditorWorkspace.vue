@@ -11,6 +11,7 @@ import { useViewportKind } from '@open-pencil/vue/editor/viewport-kind'
 import { useMessages } from '@open-pencil/vue/i18n'
 
 import { floatingChatOpen, propertiesTab } from '@/app/ai/chat/panel'
+import { coworkPanelHidden, coworkProfile, coworkSidebarBounds } from '@/app/cowork/profile'
 import { provideTabEditorStore } from '@/app/editor/active-store'
 import { appRuntimeConfig } from '@/app/runtime/config'
 import { interfaceScaleFactor } from '@/app/shell/interface-scale'
@@ -24,6 +25,7 @@ import CollabPanel from '@/components/collab-panel/CollabPanel.vue'
 import ActiveRoomOverlay from '@/components/collab-room/ActiveRoomOverlay.vue'
 import { useRoomActions } from '@/components/collab-room/useRoomActions'
 import CommentDeleteDialog from '@/components/comments/CommentDeleteDialog.vue'
+import CoworkFloatingControls from '@/components/cowork/CoworkFloatingControls.vue'
 import EditorCanvas from '@/components/EditorCanvas.vue'
 import FontStatusBanner from '@/components/font-status/FontStatusBanner.vue'
 import LayersPanel from '@/components/LayersPanel.vue'
@@ -64,12 +66,16 @@ const { width: workspaceWidth } = useElementSize(() => {
 const MIN_SIDEBAR_REM = 15
 const MAX_SCALED_SIDEBAR_PERCENT = 35
 // Retain usable fields at larger scales, while leaving at least 30% for the canvas.
-const sidebarMinimum = computed(() =>
-  interfaceScale.value > 1 && workspaceWidth.value > 0
+const sidebarMinimum = computed(() => {
+  if (coworkProfile) return coworkSidebarBounds(workspaceWidth.value).minimum
+  return interfaceScale.value > 1 && workspaceWidth.value > 0
     ? Math.min(MAX_SCALED_SIDEBAR_PERCENT, (remToPx(MIN_SIDEBAR_REM) * 100) / workspaceWidth.value)
     : 10
-)
-const sidebarMaximum = computed(() => (interfaceScale.value > 1 ? MAX_SCALED_SIDEBAR_PERCENT : 30))
+})
+const sidebarMaximum = computed(() => {
+  if (coworkProfile) return coworkSidebarBounds(workspaceWidth.value).maximum
+  return interfaceScale.value > 1 ? MAX_SCALED_SIDEBAR_PERCENT : 30
+})
 // Constraints may temporarily widen either sidebar without changing the user's preference.
 const preferredLayout = ref(loadEditorLayout())
 const leftSize = computed(() =>
@@ -159,7 +165,7 @@ const { pending: roomPending } = useRoomActions()
     @keydown="onResizeKeyHandled"
   >
     <!-- Panels that come and go keep their place through `order`, as Reka requires. -->
-    <template v-if="showPanels">
+    <template v-if="showPanels && !(coworkProfile && coworkPanelHidden)">
       <SplitterPanel
         id="layers"
         :order="0"
@@ -187,8 +193,13 @@ const { pending: roomPending } = useRoomActions()
           <div class="relative flex min-w-0 flex-1">
             <CanvasSplitRoot />
             <ActiveRoomOverlay />
-            <EditorToolbar v-if="showPanels || (toolsStay && !canvasAlone)" />
-            <template v-if="!showPanels">
+            <EditorToolbar
+              v-if="showPanels || (toolsStay && !canvasAlone) || (coworkProfile && !canvasAlone)"
+            />
+            <CoworkFloatingControls
+              v-if="coworkProfile && !canvasAlone && (coworkPanelHidden || !showPanels)"
+            />
+            <template v-if="!showPanels && !(coworkProfile && !canvasAlone)">
               <WorkspacePill
                 v-if="canvasAlone"
                 mode="preview"
@@ -250,7 +261,7 @@ const { pending: roomPending } = useRoomActions()
         </template>
       </SplitterGroup>
     </SplitterPanel>
-    <template v-if="showPanels">
+    <template v-if="showPanels && !coworkProfile">
       <SplitterResizeHandle
         data-test-id="right-splitter-handle"
         :class="horizontalSplitterStyles.handle()"

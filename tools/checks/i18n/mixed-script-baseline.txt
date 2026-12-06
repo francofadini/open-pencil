@@ -835,3 +835,7 @@ zh-cn:panels/motion.scaleX
 zh-cn:panels/motion.scaleY
 ja:ai/suggestions.writeCodePrompt
 zh-cn:ai/suggestions.writeCodePrompt
+ja:panels/cowork.openBrandKit
+ja:panels/cowork.noBrandKit
+zh-cn:panels/cowork.openBrandKit
+zh-cn:panels/cowork.noBrandKit

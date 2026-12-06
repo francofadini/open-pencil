@@ -4,7 +4,13 @@
 // for it. Cloud embeds speak the same protocol (`src/views/embed/EmbedView.vue`).
 import { watch } from 'vue'
 
-import { serveEmbedder, type EmbedListener, type EmbedPeer } from '@open-pencil/embed'
+import {
+  serveEmbedder,
+  type EmbedHandlers,
+  type EmbedListener,
+  type EmbedPeer,
+  type FrameMethods
+} from '@open-pencil/embed'
 import type { DocumentKind } from '@open-pencil/scene-graph'
 
 import { documentFileName } from '@/app/document/io/names'
@@ -12,57 +18,133 @@ import type { DocumentKeeper } from '@/app/document/io/types'
 
 /** The open document as the bridge sees it: its edited state, and the ways it saves. */
 export interface EmbeddedDocument {
-  readonly state: { documentName: string; documentKind: DocumentKind }
+  readonly state: { documentName: string; documentKind: DocumentKind; autosaveEnabled: boolean }
   hasUnsavedChanges: () => boolean
+  saveFigFile: () => Promise<boolean>
   saveFigFileCopy: (write: (data: Uint8Array) => Promise<void>) => Promise<boolean>
   setKeptDocumentSource: (keeper: DocumentKeeper) => void
 }
+
+/** Requests a host answers beyond opening and exporting, such as the cowork profile's. */
+export type EmbedderExtras = Pick<
+  EmbedHandlers<FrameMethods>,
+  'automation' | 'publishLibrary' | 'appearance'
+>
 
 export interface EmbedderIo<Document extends EmbeddedDocument> {
   open: (file: File) => Promise<Document>
   /** Whether the document's tab is still open. */
   isOpen: (document: Document) => boolean
+  /** Brings the document's tab to the front; without it, a key opened again opens anew. */
+  show?: (document: Document) => void
+  /** An empty document of `kind` called `name`, in a tab of its own; without it, `create` is refused. */
+  create?: (kind: DocumentKind, name: string) => Promise<Document>
+  /** Closes the document's tab, discarding what is unsaved; without it, `close` is refused. */
+  close?: (document: Document) => Promise<void>
+  extras?: EmbedderExtras
+  /** Hears the person ask for the Brand Kit's file; returns a function that stops. */
+  onOpenBrandKit?: (listener: () => void) => () => void
 }
 
 /** A frame the bridge talks from: the window it listens on and the page around it. */
 export type EmbedderFrame = EmbedListener & { parent: EmbedPeer }
 
-/** Starts answering the page at `origin`; returns a function that stops it. */
+type Shown<Document> = { document: Document; stopWatching: () => void }
+
+/**
+ * Starts answering the page at `origin`; returns a function that stops it. A document the page
+ * names with a key keeps its own tab and is watched for as long as it is open, so the page hears
+ * which one each save and edit is about; one opened without a key replaces the last such one.
+ */
 export function startEmbedderBridge<Document extends EmbeddedDocument>(
   origin: string,
   frame: EmbedderFrame,
   io: EmbedderIo<Document>
 ) {
-  let document: Document | null = null
-  let stopWatching: (() => void) | null = null
+  /** The page's documents by key, the one it opened without a key under `undefined`. */
+  const documents = new Map<string | undefined, Shown<Document>>()
+  /** The document the page last opened or showed, which `export` answers. */
+  let latest: Document | null = null
   let stopped = false
+
+  function forget(key: string | undefined) {
+    documents.get(key)?.stopWatching()
+    documents.delete(key)
+  }
+
+  function track(key: string | undefined, document: Document, save: boolean) {
+    // Opening a file may reuse an untouched tab another key held, which no longer shows that one.
+    for (const [other, shown] of documents) if (shown.document === document) forget(other)
+    forget(key)
+    if (save) {
+      document.setKeptDocumentSource({
+        keep: async (kept) => {
+          await connection.request('save', { file: kept, key })
+        }
+      })
+      // The page keeps the file, so edits reach it as they are made, as with a file on disk.
+      if (key !== undefined) document.state.autosaveEnabled = true
+    }
+    const stopWatching = watch(
+      () => document.hasUnsavedChanges(),
+      (edited) => connection.tell('edited', { edited, key })
+    )
+    documents.set(key, { document, stopWatching })
+    latest = document
+    connection.tell('opened', { name: document.state.documentName, key })
+  }
+
+  /** The open document the page keeps under `key`, or null when it has none or its tab closed. */
+  function openDocument(key: string | undefined): Document | null {
+    const shown = documents.get(key)
+    if (!shown) return null
+    if (io.isOpen(shown.document)) return shown.document
+    forget(key)
+    return null
+  }
 
   const connection = serveEmbedder({
     origin,
     listener: frame,
     page: frame.parent,
     handlers: {
-      async open({ file, save }) {
+      async open({ file, save, key }) {
+        const existing = key !== undefined && io.show ? openDocument(key) : null
+        if (existing && io.show) {
+          io.show(existing)
+          latest = existing
+          return {}
+        }
         const opened = await io.open(file)
         if (stopped) return {}
-        stopWatching?.()
-        document = opened
-        if (save) {
-          opened.setKeptDocumentSource({
-            keep: async (kept) => {
-              await connection.request('save', { file: kept })
-            }
-          })
+        track(key, opened, save)
+        return {}
+      },
+      async create({ kind, name, key }) {
+        if (!io.create) throw new Error('create is not available')
+        const existing = key !== undefined && io.show ? openDocument(key) : null
+        if (existing && io.show) {
+          io.show(existing)
+          latest = existing
+          return {}
         }
-        stopWatching = watch(
-          () => opened.hasUnsavedChanges(),
-          (edited) => connection.tell('edited', { edited })
-        )
-        connection.tell('opened', { name: opened.state.documentName })
+        const created = await io.create(kind, name)
+        if (stopped) return {}
+        track(key, created, true)
+        // The page gets the new document's first file now, not after its first edit.
+        if (!(await created.saveFigFile())) throw new Error(`"${name}" could not be saved`)
+        return {}
+      },
+      async close({ key }) {
+        if (!io.close) throw new Error('close is not available')
+        const open = openDocument(key)
+        forget(key)
+        if (open) await io.close(open)
+        if (latest === open) latest = null
         return {}
       },
       async export() {
-        const open = document && io.isOpen(document) ? document : null
+        const open = latest && io.isOpen(latest) ? latest : null
         if (!open) throw new Error('No document is open')
         const name = documentFileName(open.state.documentName, open.state.documentKind)
         const written: File[] = []
@@ -74,13 +156,16 @@ export function startEmbedderBridge<Document extends EmbeddedDocument>(
         const file = written.at(0)
         if (!file) throw new Error('The document could not be saved')
         return { file }
-      }
+      },
+      ...io.extras
     }
   })
+  const stopHearingBrandKit = io.onOpenBrandKit?.(() => connection.tell('openBrandKit', {}))
 
   return () => {
     stopped = true
-    stopWatching?.()
+    for (const key of documents.keys()) forget(key)
+    stopHearingBrandKit?.()
     connection.close()
   }
 }

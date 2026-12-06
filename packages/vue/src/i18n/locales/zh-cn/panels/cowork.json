@@ -1,0 +1,13 @@
+{
+  "brandKit": "Brand Kit",
+  "openBrandKit": "打开 Brand Kit",
+  "noBrandKit": "此项目还没有 Brand Kit。",
+  "colors": "颜色",
+  "text": "文本",
+  "components": "组件",
+  "insertComponent": "添加到画布",
+  "hidePanel": "隐藏面板",
+  "showPanel": "显示面板",
+  "exportPicture": "下载为图片",
+  "exportFailed": "无法下载图片。请重试。"
+}

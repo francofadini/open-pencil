@@ -1,0 +1,13 @@
+{
+  "brandKit": "Brand Kit",
+  "openBrandKit": "Brand Kit を開く",
+  "noBrandKit": "このプロジェクトにはまだ Brand Kit がありません。",
+  "colors": "カラー",
+  "text": "テキスト",
+  "components": "コンポーネント",
+  "insertComponent": "キャンバスに追加",
+  "hidePanel": "パネルを隠す",
+  "showPanel": "パネルを表示",
+  "exportPicture": "画像としてダウンロード",
+  "exportFailed": "画像をダウンロードできませんでした。もう一度お試しください。"
+}

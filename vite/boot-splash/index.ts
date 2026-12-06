@@ -131,7 +131,12 @@ export function bootSplashPlugin({ entry, pages }: BootSplashOptions): Plugin {
             ? { tag: 'script', attrs: { src: `${config.base}${scriptFileName(script)}` } }
             : { tag: 'script', children: script }
         return [
-          { tag: 'style', children: style, injectTo: 'head' },
+          // Root-relative addresses in the stylesheet, such as the icon's, follow the build's base.
+          {
+            tag: 'style',
+            children: style.replaceAll('url(/', `url(${config?.base ?? '/'}`),
+            injectTo: 'head'
+          },
           { ...scriptTag, injectTo: 'head' },
           // After the page's mount element, so the stylesheet hides it once the app draws there.
           {

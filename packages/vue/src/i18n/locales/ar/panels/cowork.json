@@ -1,0 +1,13 @@
+{
+  "brandKit": "Brand Kit",
+  "openBrandKit": "فتح Brand Kit",
+  "noBrandKit": "لا يحتوي هذا المشروع على Brand Kit بعد.",
+  "colors": "الألوان",
+  "text": "النص",
+  "components": "المكونات",
+  "insertComponent": "إضافة إلى اللوحة",
+  "hidePanel": "إخفاء اللوحة",
+  "showPanel": "إظهار اللوحة",
+  "exportPicture": "تنزيل كصورة",
+  "exportFailed": "تعذر تنزيل الصورة. حاول مرة أخرى."
+}

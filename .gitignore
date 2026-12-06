@@ -103,6 +103,9 @@ dist-cloud/
 dist-metrics/
 dist-widget/
 dist-e2e/
+dist-cowork/
+dist-cowork-bridge/
+openpencil-cowork.tar.gz
 
 # SwiftPM output of desktop Swift packages built by hand
 desktop/swift/*/.build/

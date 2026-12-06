@@ -64,6 +64,8 @@ defineSlots<{
   action(props: { action: ToolbarAction; side: ToolbarSide; align: ToolbarAlign }): unknown
   /** Pickers whose buttons are hidden, anchored to the toolbar's edge that faces the canvas. */
   hidden(props: { side: ToolbarSide; align: ToolbarAlign }): unknown
+  /** A host's own buttons after the tools, such as cowork's zoom, export, and present. */
+  end?(props: Record<string, never>): unknown
 }>()
 </script>
 
@@ -133,6 +135,7 @@ defineSlots<{
           </Tip>
         </ToolbarItem>
       </template>
+      <slot name="end" />
     </ToolbarRoot>
     <slot name="hidden" :side="side" :align="align" />
   </div>

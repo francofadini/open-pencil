@@ -32,6 +32,7 @@ import { menuMessageDefaults } from '#vue/i18n/messages/menu'
 import { pageMessageDefaults } from '#vue/i18n/messages/pages'
 import { panelMessageDefaults } from '#vue/i18n/messages/panels'
 import { behaviourPanelMessageDefaults } from '#vue/i18n/messages/panels/behaviours'
+import { coworkPanelMessageDefaults } from '#vue/i18n/messages/panels/cowork'
 import { libraryPanelMessageDefaults } from '#vue/i18n/messages/panels/libraries'
 import { motionPanelMessageDefaults } from '#vue/i18n/messages/panels/motion'
 import { pickerPanelMessageDefaults } from '#vue/i18n/messages/panels/pickers'
@@ -85,6 +86,7 @@ export const messageDefaults = {
   pages: pageMessageDefaults,
   panels: panelMessageDefaults,
   'panels/behaviours': behaviourPanelMessageDefaults,
+  'panels/cowork': coworkPanelMessageDefaults,
   'panels/motion': motionPanelMessageDefaults,
   'panels/libraries': libraryPanelMessageDefaults,
   'panels/pickers': pickerPanelMessageDefaults,

@@ -1,0 +1,13 @@
+{
+  "brandKit": "Brand Kit",
+  "openBrandKit": "Otwórz Brand Kit",
+  "noBrandKit": "Ten projekt nie ma jeszcze Brand Kitu.",
+  "colors": "Kolory",
+  "text": "Tekst",
+  "components": "Komponenty",
+  "insertComponent": "Dodaj do obszaru roboczego",
+  "hidePanel": "Ukryj panel",
+  "showPanel": "Pokaż panel",
+  "exportPicture": "Pobierz jako obraz",
+  "exportFailed": "Nie udało się pobrać obrazu. Spróbuj ponownie."
+}

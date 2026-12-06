@@ -95,6 +95,20 @@ const BUILD_MODES = {
     cloudSite: false,
     plugins: () => [openPencilPwaPlugin({ disable: true }), browserTestPlugin()]
   },
+  // `--mode cowork`: the editor as cowork serves it under `/canvas-editor/` on its own address and
+  // frames it with `?profile=cowork`. A service worker would take over cowork's address, so none
+  // registers; cowork builds it with `VITE_OPENPENCIL_CLOUD=off`
+  // (`scripts/franco/cowork-release.sh`).
+  cowork: {
+    pages: { main: EDITOR_PAGE, presenter: PRESENTER_PAGE },
+    outDir: 'dist-cowork',
+    base: '/canvas-editor/',
+    publicDir: true,
+    sourcemaps: false,
+    automation: false,
+    cloudSite: false,
+    plugins: () => [openPencilPwaPlugin({ disable: true })]
+  },
   // `--mode widget`: only the MCP document widget, as one HTML document with everything inside,
   // which a Cloud server serves to MCP Apps clients as the widget's resource.
   widget: {

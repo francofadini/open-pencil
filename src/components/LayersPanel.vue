@@ -7,7 +7,10 @@ import { resolveEditorProfile } from '@open-pencil/core'
 import { useMessages } from '@open-pencil/vue/i18n'
 import { vTestId } from '@open-pencil/vue/testing'
 
+import { coworkProfile } from '@/app/cowork/profile'
 import { useEditorStore } from '@/app/editor/active-store'
+import BrandKitPanel from '@/components/cowork/BrandKitPanel.vue'
+import CoworkPanelHeader from '@/components/cowork/CoworkPanelHeader.vue'
 import AppMenu from '@/components/shell/AppMenu.vue'
 import SegmentedControl from '@/components/ui/select/SegmentedControl.vue'
 import splitterTheme from '@/theme/splitter'
@@ -28,9 +31,11 @@ const panelModel = computed({
     if (value === 'file' || value === 'assets') activePanel.value = value
   }
 })
+const cowork = useMessages('panels/cowork')
+// cowork's panel is Layers and its Brand Kit, which is the only library it shows.
 const panelOptions = computed(() => [
-  { value: 'file', label: menu.value.file },
-  { value: 'assets', label: panels.value.assets }
+  { value: 'file', label: coworkProfile ? panels.value.layers : menu.value.file },
+  { value: 'assets', label: coworkProfile ? cowork.value.brandKit : panels.value.assets }
 ])
 const panelTabsUI = { root: 'w-full' }
 const splitterStyles = tv(splitterTheme)({ direction: 'vertical' })
@@ -42,7 +47,8 @@ const splitterStyles = tv(splitterTheme)({ direction: 'vertical' })
     class="flex min-w-0 flex-1 flex-col overflow-hidden border-e border-border bg-panel"
     style="contain: paint layout style"
   >
-    <AppMenu />
+    <CoworkPanelHeader v-if="coworkProfile" />
+    <AppMenu v-else />
     <div class="shrink-0 border-b border-border px-2 py-1.5">
       <SegmentedControl
         v-model="panelModel"
@@ -60,7 +66,8 @@ const splitterStyles = tv(splitterTheme)({ direction: 'vertical' })
         </template>
       </SegmentedControl>
     </div>
-    <AssetsPanel v-if="activePanel === 'assets'" />
+    <BrandKitPanel v-if="activePanel === 'assets' && coworkProfile" />
+    <AssetsPanel v-else-if="activePanel === 'assets'" />
     <SplitterGroup
       v-else
       direction="vertical"

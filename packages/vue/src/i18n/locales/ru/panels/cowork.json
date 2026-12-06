@@ -1,0 +1,13 @@
+{
+  "brandKit": "Brand Kit",
+  "openBrandKit": "Открыть Brand Kit",
+  "noBrandKit": "У этого проекта пока нет Brand Kit.",
+  "colors": "Цвета",
+  "text": "Текст",
+  "components": "Компоненты",
+  "insertComponent": "Добавить на холст",
+  "hidePanel": "Скрыть панель",
+  "showPanel": "Показать панель",
+  "exportPicture": "Скачать как изображение",
+  "exportFailed": "Не удалось скачать изображение. Попробуйте ещё раз."
+}

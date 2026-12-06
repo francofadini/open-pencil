@@ -23,6 +23,8 @@ import { openingCloudLink, shownEditorStore, versionPreviewKey } from '@/app/clo
 import { useJoinRoom } from '@/app/collab/join'
 import { bindDesktopRoomLinks } from '@/app/collab/room/links'
 import { COLLAB_KEY, useCollab } from '@/app/collab/use'
+import { coworkEmbedderIo } from '@/app/cowork/embedder'
+import { coworkProfile, startCoworkProfile } from '@/app/cowork/profile'
 import { openDemoDocument } from '@/app/demo/document'
 import { startEmbedderBridge } from '@/app/document/io/embedder'
 import { openPendingFiles } from '@/app/document/io/pending-open'
@@ -97,11 +99,12 @@ const router = useRouter()
 const createdInitialTab = tabCount() === 0
 // Home is pinned first everywhere but tests and the demo, and opens in front, as Figma's does:
 // it is where a design or a board is started, with or without recent files to list.
-const pinHome = !appRuntimeConfig.test && !route.meta.demo
+const pinHome = !appRuntimeConfig.test && !route.meta.demo && !coworkProfile
+if (coworkProfile) startCoworkProfile()
 const showHomeFirst = route.path === '/' && pinHome
 // The view stays mounted from /demo to /, so Home is pinned once a route that has it is reached.
 watch(
-  () => !appRuntimeConfig.test && !route.meta.demo,
+  () => !appRuntimeConfig.test && !route.meta.demo && !coworkProfile,
   (pins) => {
     if (pins) ensureHomeTab()
   }
@@ -129,7 +132,8 @@ function openFirstTab(): Tab {
     // A link that fails leaves the person on Home, not in an empty design.
     if (pinHome) return createHomeTab()
   }
-  return showHomeFirst || opensCloudLink ? createHomeTab() : createTab()
+  // cowork starts on an empty Home it never shows, so no stray design sits among its own.
+  return showHomeFirst || opensCloudLink || coworkProfile ? createHomeTab() : createTab()
 }
 
 // Block-scoped so the view does not keep the first tab's store after that tab closes.
@@ -149,8 +153,12 @@ function openFirstTab(): Tab {
 }
 
 // A first visit to the demo link is a first run too; the welcome there skips the tour offer.
+// cowork asks nothing on its own: the page around it is cowork's.
 const welcomeShown =
-  createdInitialTab && (route.path === '/' || route.meta.demo) && !appRuntimeConfig.test
+  createdInitialTab &&
+  (route.path === '/' || route.meta.demo) &&
+  !appRuntimeConfig.test &&
+  !coworkProfile
     ? offerAISetupOnFirstRun({ inTour: route.meta.demo === true })
     : false
 const sharingStarted = startSharing()
@@ -169,7 +177,7 @@ if (welcomeShown) {
     },
     { once: true }
   )
-} else {
+} else if (!coworkProfile) {
   // Asked once the window shows what it opened, not over the loading screen.
   whenever(
     () => !openingCloudLink.value,
@@ -271,7 +279,8 @@ let unmounted = false
 
 onMounted(async () => {
   stopWebMCP = startWebMCP(getActiveStore)
-  await startMCPRuntime(getActiveStore)
+  // cowork connects the editor to its own bridge (`automation`), never to a local server.
+  if (!coworkProfile) await startMCPRuntime(getActiveStore)
 
   try {
     await bindAssociatedFileOpen()
@@ -298,12 +307,15 @@ onMounted(async () => {
     } catch (error) {
       console.error('[Web link]', error)
     }
-    const embedder = readEmbedderOrigin(window.location.search)
+    const embedder = readEmbedderOrigin(window.location.search, { customSchemes: coworkProfile })
     if (embedder && window.parent !== window && !unmounted) {
-      stopEmbedderBridge = startEmbedderBridge(embedder, window, {
-        open: openFileInNewTab,
-        isOpen: (store) => getTabForStore(store) !== undefined
-      })
+      stopEmbedderBridge = startEmbedderBridge(
+        embedder,
+        window,
+        coworkProfile
+          ? coworkEmbedderIo()
+          : { open: openFileInNewTab, isOpen: (store) => getTabForStore(store) !== undefined }
+      )
     }
   }
 })
@@ -321,9 +333,9 @@ onUnmounted(() => {
 <template>
   <div data-test-id="editor-root" class="flex h-screen w-screen flex-col">
     <!-- First, because on the desktop it can be the window's title bar (`src/app/shell/title-bar`). -->
-    <TabBar />
+    <TabBar v-if="!coworkProfile" />
     <CloudMovingBanner />
-    <FileApiBanner />
+    <FileApiBanner v-if="!coworkProfile" />
     <ColorSpaceBanner />
     <CloudCreditsBanner />
     <CloudEditorUpdateBanner />
@@ -331,6 +343,7 @@ onUnmounted(() => {
     <RenameSelectionDialog />
     <CommandPalette />
     <HomeWorkspace
+      v-if="!coworkProfile"
       v-show="activeTab && activeTab.kind !== 'document'"
       @new-document="createDocumentTab"
     />

@@ -939,3 +939,15 @@ pt-br:ai/suggestions.landingPageTitle
 pt-br:ai/suggestions.dashboardTitle
 pt-br:ai/suggestions.wireframesTitle
 pt-br:ai/suggestions.pitchDeckTitle
+ar:panels/cowork.brandKit
+de:panels/cowork.brandKit
+es:panels/cowork.brandKit
+fr:panels/cowork.brandKit
+it:panels/cowork.brandKit
+ja:panels/cowork.brandKit
+ko:panels/cowork.brandKit
+pl:panels/cowork.brandKit
+pt-br:panels/cowork.brandKit
+ru:panels/cowork.brandKit
+zh-cn:panels/cowork.brandKit
+de:panels/cowork.text

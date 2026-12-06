@@ -1,0 +1,21 @@
+/** Messages for the editor as cowork frames it (`?profile=cowork`): its left panel and toolbar. */
+export const coworkPanelMessageDefaults = {
+  /** The tab with the project's Brand Kit, a name kept in every language. */
+  brandKit: 'Brand Kit',
+  /** Asks cowork to open the Brand Kit's own file. */
+  openBrandKit: 'Open the Brand Kit',
+  /** The Brand Kit tab before the project has one. */
+  noBrandKit: 'This project has no Brand Kit yet.',
+  colors: 'Colors',
+  /** The Brand Kit's text styles. */
+  text: 'Text',
+  /** The Brand Kit's components, which a click places on the canvas. */
+  components: 'Components',
+  /** Places a Brand Kit component on the canvas, by its name. */
+  insertComponent: 'Add to the canvas',
+  hidePanel: 'Hide panel',
+  showPanel: 'Show panel',
+  /** Downloads the page in front as a picture. */
+  exportPicture: 'Download as picture',
+  exportFailed: 'The picture could not be downloaded. Try again.'
+} as const

@@ -1,1 +1,1 @@
-export { useViewportKind } from './use'
+export { forceDesktopLayout, useViewportKind } from './use'
