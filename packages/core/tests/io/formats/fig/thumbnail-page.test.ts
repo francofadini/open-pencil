@@ -1,6 +1,9 @@
 import { describe, expect, test } from 'bun:test'
 
-import { figThumbnailPageId } from '#core/io/formats/fig/thumbnail-page'
+import { createDocumentGraph } from '@open-pencil/core'
+import { slideRows } from '@open-pencil/scene-graph/slides'
+
+import { documentThumbnailSubject, figThumbnailPageId } from '#core/io/formats/fig/thumbnail-page'
 
 describe('FIG thumbnail page selection', () => {
   test('prefers an exact Cover page case-insensitively', () => {
@@ -33,5 +36,20 @@ describe('FIG thumbnail page selection', () => {
       ])
     ).toBe('first')
     expect(figThumbnailPageId([])).toBeUndefined()
+  })
+})
+
+describe('FIG thumbnail subject', () => {
+  // The slide grid pads its slides on one side only, so the whole page drew them off center.
+  test("draws a presentation's first slide alone", () => {
+    const graph = createDocumentGraph('slides', 'light')
+    const pageId = graph.getPages()[0].id
+    const [first] = slideRows(graph, pageId).flat()
+    expect(documentThumbnailSubject(graph)).toEqual({ pageId, nodeIds: [first.id] })
+  })
+
+  test('draws a design page whole', () => {
+    const graph = createDocumentGraph('design', 'light')
+    expect(documentThumbnailSubject(graph)).toEqual({ pageId: graph.getPages()[0].id })
   })
 })

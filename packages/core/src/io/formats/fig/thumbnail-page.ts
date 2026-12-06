@@ -1,4 +1,5 @@
 import type { SceneGraph } from '@open-pencil/scene-graph'
+import { slideRows, slideSettings } from '@open-pencil/scene-graph/slides'
 import { documentThumbnail } from '@open-pencil/scene-graph/thumbnail'
 
 type ThumbnailPage = {
@@ -31,8 +32,8 @@ export interface ThumbnailSubject {
 }
 
 /**
- * What `graph`'s thumbnail draws: the layer chosen with Set as thumbnail, or else everything on
- * `pageId`, by default the cover page. Null when there is no page to draw.
+ * What `graph`'s thumbnail draws: the layer chosen with Set as thumbnail, else a presentation's
+ * first slide, or else everything on `pageId`, by default the cover page. Null when there is no page to draw.
  */
 export function documentThumbnailSubject(
   graph: SceneGraph,
@@ -42,5 +43,9 @@ export function documentThumbnailSubject(
   const chosenPageId = chosen ? graph.pageOf(chosen.id) : null
   if (chosen && chosenPageId) return { pageId: chosenPageId, nodeIds: [chosen.id] }
   const page = pageId ? graph.getNode(pageId) : undefined
-  return page ? { pageId: page.id } : null
+  if (!page) return null
+  // A presentation shows its first slide, alone and whole, as a deck's cover does.
+  const slides = slideRows(graph, page.id).flat()
+  const cover = slides.find((slide) => !slideSettings(slide)?.skipped) ?? slides.at(0)
+  return cover ? { pageId: page.id, nodeIds: [cover.id] } : { pageId: page.id }
 }

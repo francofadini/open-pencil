@@ -1,3 +1,5 @@
+import { params } from '@nanostores/i18n'
+
 /** Messages for the editor as cowork frames it (`?profile=cowork`): its left panel and toolbar. */
 export const coworkPanelMessageDefaults = {
   /** The tab with the project's Brand Kit, a name kept in every language. */
@@ -23,9 +25,11 @@ export const coworkPanelMessageDefaults = {
   insertComponent: 'Add to the design',
   hidePanel: 'Hide panel',
   showPanel: 'Show panel',
-  /** Downloads the page in front as a picture. */
-  exportPicture: 'Download as picture',
-  exportFailed: 'The picture could not be downloaded. Try again.',
+  /** Opens the menu that downloads the selection, else the page in front, in a format. */
+  download: 'Download',
+  /** A format in the download menu: PNG, JPG, PDF or SVG. */
+  downloadAs: params('Download as {format}'),
+  exportFailed: 'The file could not be downloaded. Try again.',
   /** The author of the person's comments until cowork says who they are. */
   you: 'You'
 } as const

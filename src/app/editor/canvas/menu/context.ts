@@ -7,6 +7,7 @@ import type { SceneNode } from '@open-pencil/scene-graph'
 import { formatShortcut, type useEditorCommands } from '@open-pencil/vue/editor/commands'
 import type { MenuEntry } from '@open-pencil/vue/editor/menu-model'
 
+import { coworkContextMenu } from '@/app/cowork/menu'
 import type { CanvasContextTarget } from '@/app/editor/canvas/context-selection'
 import type { createCanvasMenuActions } from '@/app/editor/canvas/menu/actions'
 import {
@@ -17,6 +18,7 @@ import {
   type CanvasContextActionId,
   type CanvasContextActionMeta
 } from '@/app/editor/canvas/menu/registry'
+import { appRuntimeConfig } from '@/app/runtime/config'
 import { appMenuShortcutLabel } from '@/app/shell/menu/shortcut'
 
 type CanvasMenuActions = ReturnType<typeof createCanvasMenuActions>
@@ -242,9 +244,10 @@ export function useCanvasContextMenu(
 ): Ref<MenuEntry[]> {
   return computed(() => {
     const current = state()
-    return buildCanvasMenu(
+    const entries = buildCanvasMenu(
       { ...current, canVectorizeImage: current.hasSelection && actions.canVectorizeImage() },
       { ...sources(), actions }
     )
+    return appRuntimeConfig.profile === 'cowork' ? coworkContextMenu(entries) : entries
   })
 }

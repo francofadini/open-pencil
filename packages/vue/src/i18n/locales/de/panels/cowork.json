@@ -12,7 +12,8 @@
   "insertComponent": "Zum Design hinzufügen",
   "hidePanel": "Bereich ausblenden",
   "showPanel": "Bereich einblenden",
-  "exportPicture": "Als Bild herunterladen",
-  "exportFailed": "Das Bild konnte nicht heruntergeladen werden. Versuche es erneut.",
+  "download": "Herunterladen",
+  "downloadAs": "Als {format} herunterladen",
+  "exportFailed": "Die Datei konnte nicht heruntergeladen werden. Versuche es erneut.",
   "you": "Du"
 }

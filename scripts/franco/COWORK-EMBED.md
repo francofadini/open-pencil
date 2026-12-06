@@ -23,7 +23,7 @@ it through. Built from the `cowork` branch of `francofadini/open-pencil` by
 - `allow="fullscreen"` lets Present fill the screen: from another origin the editor may not
   otherwise, and it then plays inside the frame. Size the frame to the area that shows it, as a
   frame taller than what shows cuts the bottom of what it presents there.
-- Download as picture is a plain download (an `<a download>` of a PNG), not a save dialog. A
+- Download is a plain download (an `<a download>` of the file), not a save dialog. A
   `sandbox`ed frame needs `allow-downloads`; in Electron the window's session decides where it
   goes (`will-download`, or the default save dialog).
 
@@ -34,8 +34,10 @@ it through. Built from the `cowork` branch of `francofadini/open-pencil` by
   own scheme such as `t3code://app`, compared as written with each message's origin.
 - `profile=cowork` gives the trimmed editor: no tabs, Home, menus, right panel, Share, Code, or AI
   chat; the left panel is Layers | Brand Kit and can be hidden; the toolbar is Move, Hand, Comment,
-  then Zoom to fit (clear of the controls floating over the canvas), Download as picture (PNG at 2x of the selection, else of the page), and Present; the desktop layout at
-  any width. Without it the editor is upstream's.
+  then Zoom to fit (clear of the controls floating over the canvas), Download (a menu: PNG or JPG at 2x, PDF, or SVG, of the selection, else of the page; a presentation's PDF has every slide), and Present; the desktop layout at
+  any width. Right-click menus (canvas and layers) keep only the clipboard, Duplicate, Delete,
+  Bring to front, Send to back, Group, Ungroup, Lock, the flips, and Set as thumbnail. Without it
+  the editor is upstream's.
 
 Talk to it with `connectOpenPencil(iframe, { save })` from `@open-pencil/embed` (this branch's
 version), or post the same messages yourself: `{ openpencil: 1, id, method, params }`, answered

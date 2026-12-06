@@ -19,8 +19,9 @@ const { icon, label, active = false, mobile = false, ui } = defineProps<ToolButt
 const toolbar = tv(toolbarTheme)
 const styles = computed(() => toolbar({ active, mobile }))
 
+// The click goes on with its event, so a menu trigger wrapped around the button can read it.
 const emit = defineEmits<{
-  click: []
+  click: [event: MouseEvent]
 }>()
 </script>
 
@@ -31,7 +32,7 @@ const emit = defineEmits<{
     :data-mobile="mobile || undefined"
     :aria-label="label"
     :class="styles.button({ class: ui?.button })"
-    @click="emit('click')"
+    @click="emit('click', $event)"
   >
     <component :is="icon" :class="styles.icon({ class: ui?.icon })" />
   </ToolbarButton>

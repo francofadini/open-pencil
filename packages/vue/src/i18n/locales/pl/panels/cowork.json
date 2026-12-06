@@ -12,7 +12,8 @@
   "insertComponent": "Dodaj do projektu",
   "hidePanel": "Ukryj panel",
   "showPanel": "Pokaż panel",
-  "exportPicture": "Pobierz jako obraz",
-  "exportFailed": "Nie udało się pobrać obrazu. Spróbuj ponownie.",
+  "download": "Pobierz",
+  "downloadAs": "Pobierz jako {format}",
+  "exportFailed": "Nie udało się pobrać pliku. Spróbuj ponownie.",
   "you": "Ty"
 }

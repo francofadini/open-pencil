@@ -12,7 +12,8 @@
   "insertComponent": "Adicionar ao design",
   "hidePanel": "Ocultar painel",
   "showPanel": "Mostrar painel",
-  "exportPicture": "Baixar como imagem",
-  "exportFailed": "Não foi possível baixar a imagem. Tente de novo.",
+  "download": "Baixar",
+  "downloadAs": "Baixar como {format}",
+  "exportFailed": "Não foi possível baixar o arquivo. Tente de novo.",
   "you": "Você"
 }

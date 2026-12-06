@@ -12,7 +12,8 @@
   "insertComponent": "إضافة إلى التصميم",
   "hidePanel": "إخفاء اللوحة",
   "showPanel": "إظهار اللوحة",
-  "exportPicture": "تنزيل كصورة",
-  "exportFailed": "تعذر تنزيل الصورة. حاول مرة أخرى.",
+  "download": "تنزيل",
+  "downloadAs": "تنزيل بصيغة {format}",
+  "exportFailed": "تعذر تنزيل الملف. حاول مرة أخرى.",
   "you": "أنت"
 }

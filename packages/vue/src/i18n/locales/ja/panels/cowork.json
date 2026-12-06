@@ -12,7 +12,8 @@
   "insertComponent": "デザインに追加",
   "hidePanel": "パネルを隠す",
   "showPanel": "パネルを表示",
-  "exportPicture": "画像としてダウンロード",
-  "exportFailed": "画像をダウンロードできませんでした。もう一度お試しください。",
+  "download": "ダウンロード",
+  "downloadAs": "{format} でダウンロード",
+  "exportFailed": "ファイルをダウンロードできませんでした。もう一度お試しください。",
   "you": "あなた"
 }
