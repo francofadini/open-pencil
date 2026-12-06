@@ -1,0 +1,19 @@
+/*
+ * cowork's theme variables the editor tokens alone cannot carry (see `theme.ts`). Each rule
+ * applies only while cowork sends its variable, listed in `data-cowork-vars` on the root.
+ */
+
+/* What floats over the canvas (toolbar, chips, minimap) and menus and dialogs: cowork's popover. */
+html[data-cowork-vars~='popover']
+  :is([data-canvas-obstacle], [data-reka-popper-content-wrapper], [role='dialog']) {
+  --color-panel: var(--popover);
+}
+
+html[data-cowork-vars~='popover-foreground']
+  :is([data-canvas-obstacle], [data-reka-popper-content-wrapper], [role='dialog']) {
+  --color-surface: var(--popover-foreground);
+}
+
+html[data-cowork-vars~='font-sans'] body {
+  font-family: var(--font-sans);
+}

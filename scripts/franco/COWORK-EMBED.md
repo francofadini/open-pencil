@@ -53,7 +53,7 @@ with `{ openpencil: 1, reply: id, result }` or `{ ..., error }`; events are
 | `export` | `{}` | Answers `{ file }`: the last opened or shown document as `.fig`. |
 | `automation` | `{ url: 'ws(s)://…', token: string }` | Connects the editor to the MCP bridge at `url` (cowork: `ws(s)://<its origin>/canvas-bridge`) with the app token. Asking again with the same url and token takes the bridge back if another editor took it (call it when your window regains focus); a different url or token replaces the connection. |
 | `publishLibrary` | `{ file: File, libraryId: string, name: string }` | Publishes the `.fig` as a library (a new revision each call), enables it in every open document and in each document opened or created later, and shows it in the Brand Kit tab (components named like a logo under Logo, the rest under Components). Answers `{ colors, colorCount, fonts, fontCount, componentCount, hasLogo }`: hex `#RRGGBB` of the first six color styles and color variables, how many there are in all, the font families its text styles and then its text layers use (each once; the text layers' from the one set largest, which the Brand Kit tab labels Titles and the next Text when the file has no text styles) and how many, how many components it publishes, and whether a component or layer is named like a logo (a word starting with "logo"). |
-| `appearance` | `{ theme: 'light' \| 'dark', cssVars?: Record<'--name', string>, locale?: string }` | Sets the editor's theme and CSS custom properties on its root (e.g. `--font-sans`, `--color-accent`, `--color-on-accent`). Variables left out of a later call are removed. `locale` (a BCP 47 tag) switches the editor's language at once, to the closest it has; without it the editor keeps the language it has (from `?locale=`, else the browser's). Around the design the canvas is a neutral gray that follows the theme (#F5F5F5 light, #1E1E1E dark), whatever page color the file keeps; the file is not changed. |
+| `appearance` | `{ theme: 'light' \| 'dark', cssVars?: Record<'--name', string>, locale?: string }` | Sets the editor's theme and CSS custom properties on its root: cowork's theme variables, under cowork's own names (see [cowork's theme](#coworks-theme)), and any editor token by name. Variables left out of a later call are removed, and the editor's own values come back. `locale` (a BCP 47 tag) switches the editor's language at once, to the closest it has; without it the editor keeps the language it has (from `?locale=`, else the browser's). Around the design the canvas is a neutral gray that follows the theme (#F5F5F5 light, #1E1E1E dark), whatever page color the file keeps; the file is not changed. |
 | `identity` | `{ name: string }` | Who the person is: the comments they write carry this name. Until it is sent (or with an empty name) they are "You" in the editor's language. |
 
 ### Frame → page
@@ -71,6 +71,36 @@ selected in the person's view. Agents' calls that name no document go, as upstre
 worked on, and at first to the one in front, so a person who shows another design mid-turn does
 not pull the agent into it. An agent picks another document with `document_id` from
 `list_documents`.
+
+### cowork's theme
+
+`appearance.cssVars` takes cowork's own theme variables, so cowork can pass the values it has
+(any CSS color; `--radius` a length). Each paints these editor tokens
+(`src/app/cowork/theme.ts`, `src/app/cowork/chrome.css`); one left out leaves its tokens as the
+editor's light or dark theme has them, so send them all. The canvas around the design and its
+rulers keep the editor's neutral gray.
+
+| Variable | What it paints in the editor |
+| --- | --- |
+| `--background` | The left panel (Layers and Brand Kit) and every panel surface (`--color-panel`). |
+| `--foreground` | Text and icons (`--color-surface`). |
+| `--card` | Text fields (`--color-input`) and the selected layer row (`--color-panel-selected-muted`). |
+| `--card-foreground` | Not read: text on cards is `--foreground`. |
+| `--popover` | What floats over the canvas (toolbar, chips, minimap frame) and menus and dialogs. |
+| `--popover-foreground` | Text and icons on those. |
+| `--secondary` | Secondary panel areas (`--color-panel-secondary`). |
+| `--secondary-foreground` | Not read: that text is `--foreground`. |
+| `--muted` | Fields and the Layers / Brand Kit switch (`--color-panel-field`). |
+| `--muted-foreground` | Muted text, section headings, idle icons (`--color-muted`). |
+| `--accent` | Row and button hover (`--color-hover`). |
+| `--accent-foreground` | Not read: hovered text is `--foreground`. |
+| `--input` | Field hover (`--color-panel-field-hover`). |
+| `--border` | Borders and dividers (`--color-border`). |
+| `--ring` | Focus outlines (`--color-panel-focus`). |
+| `--primary` | The active tool, Present, selected states, links (`--color-accent`, `--color-panel-selected`, `--color-primary`). The selection drawn on the canvas keeps the editor's blue. |
+| `--primary-foreground` | Text and icons on `--primary` (`--color-on-accent`, `--color-on-primary`). |
+| `--radius` | Corners: `--radius-lg` is it, `-sm` 4 px less, `-md` 2 px less, `-xl` 4 px more. |
+| `--font-sans` | The interface font. |
 
 ## Running the bridge
 

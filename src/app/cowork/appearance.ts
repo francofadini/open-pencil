@@ -2,9 +2,12 @@ import { nextTick } from 'vue'
 
 import { localeSetting, resolveBrowserLocale } from '@open-pencil/vue/i18n'
 
+import { coworkThemeVariables } from '@/app/cowork/theme'
 import { setAppTheme } from '@/app/shell/theme'
 
-/** The CSS custom properties cowork set last, so the ones it stops sending are taken back. */
+import './chrome.css'
+
+/** The CSS custom properties set last, so the ones cowork stops sending are taken back. */
 let appliedVariables: string[] = []
 
 /**
@@ -16,9 +19,8 @@ export function applyCoworkLocale(tag: string): void {
 }
 
 /**
- * Follows cowork's look: its light or dark theme, the CSS custom properties it passes, such
- * as its font (`--font-sans`) or accent (`--color-accent`), set on the root element over the
- * editor's own tokens, and its language when it gives one.
+ * Follows cowork's look: its light or dark theme, its theme variables (`COWORK_THEME_TOKENS`)
+ * set on the root element over the editor's own tokens, and its language when it gives one.
  */
 export async function applyCoworkAppearance({
   theme,
@@ -33,8 +35,13 @@ export async function applyCoworkAppearance({
   setAppTheme(theme)
   // The theme writes its accent tokens once it applies; cowork's own values go over them.
   await nextTick()
-  const style = document.documentElement.style
-  for (const name of appliedVariables) if (!(name in cssVars)) style.removeProperty(name)
-  for (const [name, value] of Object.entries(cssVars)) style.setProperty(name, value)
-  appliedVariables = Object.keys(cssVars)
+  const root = document.documentElement
+  const variables = coworkThemeVariables(cssVars)
+  for (const name of appliedVariables) if (!(name in variables)) root.style.removeProperty(name)
+  for (const [name, value] of Object.entries(variables)) root.style.setProperty(name, value)
+  appliedVariables = Object.keys(variables)
+  // `chrome.css` picks out what it reads by name, such as `popover` for `--popover`.
+  root.dataset.coworkVars = Object.keys(cssVars)
+    .map((name) => name.replace(/^--/, ''))
+    .join(' ')
 }
