@@ -15,8 +15,11 @@ it through. Built from the `cowork` branch of `francofadini/open-pencil` by
 ## Framing the editor
 
 ```
-<iframe src="<origin>/canvas-editor/?embedder=<page origin>&profile=cowork">
+<iframe src="<origin>/canvas-editor/?embedder=<page origin>&profile=cowork&locale=es">
 ```
+
+- `locale` (optional, cowork only) is the page's language as a BCP 47 tag (`es`, `pt-BR`...); the
+  editor uses the closest it has from the first screen. `appearance` can change it later.
 
 - `embedder` is the page's origin: `http(s)://host[:port]`, or with `profile=cowork` also an app's
   own scheme such as `t3code://app`, compared as written with each message's origin.
@@ -41,7 +44,7 @@ with `{ openpencil: 1, reply: id, result }` or `{ ..., error }`; events are
 | `export` | `{}` | Answers `{ file }`: the last opened or shown document as `.fig`. |
 | `automation` | `{ url: 'ws(s)://…', token: string }` | Connects the editor to the MCP bridge at `url` (cowork: `ws(s)://<its origin>/canvas-bridge`) with the app token. Asking again with the same url and token takes the bridge back if another editor took it (call it when your window regains focus); a different url or token replaces the connection. |
 | `publishLibrary` | `{ file: File, libraryId: string, name: string }` | Publishes the `.fig` as a library (a new revision each call), enables it in every open document and in each document opened or created later, and shows it in the Brand Kit tab (components named like a logo under Logo, the rest under Components). Answers `{ colors, colorCount, fonts, fontCount, componentCount, hasLogo }`: hex `#RRGGBB` of the first six color styles and color variables, how many there are in all, the font families its text styles use (each once) and how many, how many components it publishes, and whether a component or layer is named like a logo (a word starting with "logo"). |
-| `appearance` | `{ theme: 'light' \| 'dark', cssVars?: Record<'--name', string> }` | Sets the editor's theme and CSS custom properties on its root (e.g. `--font-sans`, `--color-accent`, `--color-on-accent`). Variables left out of a later call are removed. Around the design the canvas is a neutral gray that follows the theme (#F5F5F5 light, #1E1E1E dark), whatever page color the file keeps; the file is not changed. |
+| `appearance` | `{ theme: 'light' \| 'dark', cssVars?: Record<'--name', string>, locale?: string }` | Sets the editor's theme and CSS custom properties on its root (e.g. `--font-sans`, `--color-accent`, `--color-on-accent`). Variables left out of a later call are removed. `locale` (a BCP 47 tag) switches the editor's language at once, to the closest it has; without it the editor keeps the language it has (from `?locale=`, else the browser's). Around the design the canvas is a neutral gray that follows the theme (#F5F5F5 light, #1E1E1E dark), whatever page color the file keeps; the file is not changed. |
 | `identity` | `{ name: string }` | Who the person is: the comments they write carry this name. Until it is sent (or with an empty name) they are "You" in the editor's language. |
 
 ### Frame → page

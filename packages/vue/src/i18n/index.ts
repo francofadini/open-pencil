@@ -5,6 +5,7 @@ export {
   locale,
   localeSetting,
   setLocale,
+  resolveBrowserLocale,
   AVAILABLE_LOCALES,
   TRANSLATED_LOCALES,
   LOCALE_DIR_NAMES,

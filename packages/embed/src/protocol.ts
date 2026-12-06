@@ -98,7 +98,9 @@ export const frameMethods = {
   appearance: {
     params: v.object({
       theme: v.picklist(['light', 'dark']),
-      cssVars: v.optional(v.record(v.pipe(v.string(), v.regex(/^--[\w-]+$/)), v.string()))
+      cssVars: v.optional(v.record(v.pipe(v.string(), v.regex(/^--[\w-]+$/)), v.string())),
+      /** The page's language as a BCP 47 tag, such as `es` or `pt-BR`; the closest the frame has. */
+      locale: v.optional(v.string())
     }),
     result: noResultSchema
   },
