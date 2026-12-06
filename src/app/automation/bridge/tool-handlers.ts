@@ -14,6 +14,8 @@ import {
 } from '@/app/automation/agents'
 import { limitToSelection } from '@/app/automation/bridge/selection-scope'
 import type { AutomationTarget } from '@/app/automation/bridge/target'
+import { coworkProfile } from '@/app/cowork/profile'
+import { keepingPersonSelection } from '@/app/cowork/selection'
 import { useLibraryService } from '@/app/libraries'
 import { documentCatalog } from '@/app/libraries/catalog/document'
 
@@ -43,7 +45,8 @@ export function createAutomationToolHandler(makeFigma: FigmaFactory) {
     const read = readAgentSession((args as { agent?: unknown }).agent)
     const session = read && withSubagent(read)
     const reply = session ? agentStarted(target.store, session, target.pageId) : 0
-    const response = await runTool(target, toolName, toolArgs, session, signal)
+    const call = () => runTool(target, toolName, toolArgs, session, signal)
+    const response = coworkProfile ? await keepingPersonSelection(target.store, call) : await call()
     if (session) {
       agentFinished(target.store, session, {
         reply,

@@ -29,6 +29,8 @@ export type BrandKitText = { name: string; fontFamily: string; fontSize: number 
 export interface BrandKitSummary {
   colors: BrandKitColor[]
   texts: BrandKitText[]
+  /** Every font family the kit uses, in its text styles and then its text layers. */
+  fonts: string[]
 }
 
 export interface PublishedBrandKit extends BrandKitSummary {
@@ -53,7 +55,7 @@ const MAX_COLORS = 32
 
 /**
  * The Brand Kit's colors, from its color styles and then its color variables in their default
- * mode, and its text styles, each by name.
+ * mode, its text styles, each by name, and the font families it uses.
  */
 export function brandKitSummary(graph: SceneGraph): BrandKitSummary {
   const colors: BrandKitColor[] = []
@@ -69,7 +71,14 @@ export function brandKitSummary(graph: SceneGraph): BrandKitSummary {
     const node = graph.getNode(style.nodeId)
     return node ? [{ name: style.name, fontFamily: node.fontFamily, fontSize: node.fontSize }] : []
   })
-  return { colors, texts }
+  // A kit drawn without text styles shows its fonts in its text layers, run by run.
+  const families = texts.map((text) => text.fontFamily)
+  for (const node of graph.getAllNodes()) {
+    if (node.type !== 'TEXT' || node.sharedStyleType || node.internalOnly) continue
+    families.push(node.fontFamily)
+    for (const run of node.styleRuns) if (run.style.fontFamily) families.push(run.style.fontFamily)
+  }
+  return { colors, texts, fonts: uniq(families.filter((family) => family.trim() !== '')) }
 }
 
 /** What cowork draws on its Brand Kit card: a few swatches and how much the kit holds. */
@@ -89,8 +98,7 @@ export const LOGO_NAME = /\blogo/i
 
 /** The card for the Brand Kit in `graph`, which publishes `componentCount` components. */
 export function brandKitCard(graph: SceneGraph, componentCount: number): BrandKitCard {
-  const { colors, texts } = brandKitSummary(graph)
-  const fonts = uniq(texts.map((text) => text.fontFamily))
+  const { colors, fonts } = brandKitSummary(graph)
   let hasLogo = false
   for (const node of graph.getAllNodes()) {
     if (LOGO_NAME.test(node.name)) {
@@ -141,13 +149,14 @@ export async function publishBrandKit(
     previousRevisionId: latest?.latestRevisionId ?? null,
     renderThumbnail: thumbnailRenderer(getActiveEditorStoreOrNull())
   })
-  const { colors, texts } = brandKitSummary(graph)
+  const { colors, texts, fonts } = brandKitSummary(graph)
   const published = {
     libraryId,
     revisionId: revision.manifest.revisionId,
     name,
     colors: colors.slice(0, MAX_COLORS),
-    texts
+    texts,
+    fonts
   }
   brandKit.value = published
   for (const document of documents) await enableBrandKit(document)

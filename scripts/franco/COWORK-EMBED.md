@@ -15,8 +15,17 @@ it through. Built from the `cowork` branch of `francofadini/open-pencil` by
 ## Framing the editor
 
 ```
-<iframe src="<origin>/canvas-editor/?embedder=<page origin>&profile=cowork&locale=es">
+<iframe
+  src="<origin>/canvas-editor/?embedder=<page origin>&profile=cowork&locale=es"
+  allow="fullscreen; clipboard-read; clipboard-write">
 ```
+
+- `allow="fullscreen"` lets Present fill the screen: from another origin the editor may not
+  otherwise, and it then plays inside the frame. Size the frame to the area that shows it, as a
+  frame taller than what shows cuts the bottom of what it presents there.
+- Download as picture is a plain download (an `<a download>` of a PNG), not a save dialog. A
+  `sandbox`ed frame needs `allow-downloads`; in Electron the window's session decides where it
+  goes (`will-download`, or the default save dialog).
 
 - `locale` (optional, cowork only) is the page's language as a BCP 47 tag (`es`, `pt-BR`...); the
   editor uses the closest it has from the first screen. `appearance` can change it later.
@@ -25,7 +34,7 @@ it through. Built from the `cowork` branch of `francofadini/open-pencil` by
   own scheme such as `t3code://app`, compared as written with each message's origin.
 - `profile=cowork` gives the trimmed editor: no tabs, Home, menus, right panel, Share, Code, or AI
   chat; the left panel is Layers | Brand Kit and can be hidden; the toolbar is Move, Hand, Comment,
-  then Zoom to fit, Download as picture (PNG of the page at 2x), and Present; the desktop layout at
+  then Zoom to fit (clear of the controls floating over the canvas), Download as picture (PNG at 2x of the selection, else of the page), and Present; the desktop layout at
   any width. Without it the editor is upstream's.
 
 Talk to it with `connectOpenPencil(iframe, { save })` from `@open-pencil/embed` (this branch's
@@ -43,7 +52,7 @@ with `{ openpencil: 1, reply: id, result }` or `{ ..., error }`; events are
 | `close` | `{ key: string }` | Closes that document's tab without saving. |
 | `export` | `{}` | Answers `{ file }`: the last opened or shown document as `.fig`. |
 | `automation` | `{ url: 'ws(s)://…', token: string }` | Connects the editor to the MCP bridge at `url` (cowork: `ws(s)://<its origin>/canvas-bridge`) with the app token. Asking again with the same url and token takes the bridge back if another editor took it (call it when your window regains focus); a different url or token replaces the connection. |
-| `publishLibrary` | `{ file: File, libraryId: string, name: string }` | Publishes the `.fig` as a library (a new revision each call), enables it in every open document and in each document opened or created later, and shows it in the Brand Kit tab (components named like a logo under Logo, the rest under Components). Answers `{ colors, colorCount, fonts, fontCount, componentCount, hasLogo }`: hex `#RRGGBB` of the first six color styles and color variables, how many there are in all, the font families its text styles use (each once) and how many, how many components it publishes, and whether a component or layer is named like a logo (a word starting with "logo"). |
+| `publishLibrary` | `{ file: File, libraryId: string, name: string }` | Publishes the `.fig` as a library (a new revision each call), enables it in every open document and in each document opened or created later, and shows it in the Brand Kit tab (components named like a logo under Logo, the rest under Components). Answers `{ colors, colorCount, fonts, fontCount, componentCount, hasLogo }`: hex `#RRGGBB` of the first six color styles and color variables, how many there are in all, the font families its text styles and text layers use (each once) and how many, how many components it publishes, and whether a component or layer is named like a logo (a word starting with "logo"). |
 | `appearance` | `{ theme: 'light' \| 'dark', cssVars?: Record<'--name', string>, locale?: string }` | Sets the editor's theme and CSS custom properties on its root (e.g. `--font-sans`, `--color-accent`, `--color-on-accent`). Variables left out of a later call are removed. `locale` (a BCP 47 tag) switches the editor's language at once, to the closest it has; without it the editor keeps the language it has (from `?locale=`, else the browser's). Around the design the canvas is a neutral gray that follows the theme (#F5F5F5 light, #1E1E1E dark), whatever page color the file keeps; the file is not changed. |
 | `identity` | `{ name: string }` | Who the person is: the comments they write carry this name. Until it is sent (or with an empty name) they are "You" in the editor's language. |
 
@@ -57,7 +66,8 @@ with `{ openpencil: 1, reply: id, result }` or `{ ..., error }`; events are
 | event `edited` | `{ edited: boolean, key?: string }` | That document has, or no longer has, unsaved edits. |
 | event `openBrandKit` | `{}` | The person clicked "Open the Brand Kit" in the Brand Kit tab. |
 
-Agents' calls that name no document go, as upstream, to the document that agent session last
+An agent's calls leave the person's selection as it was, so what the assistant drew does not stay
+selected in the person's view. Agents' calls that name no document go, as upstream, to the document that agent session last
 worked on, and at first to the one in front, so a person who shows another design mid-turn does
 not pull the agent into it. An agent picks another document with `document_id` from
 `list_documents`.

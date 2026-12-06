@@ -41,7 +41,8 @@ describe('the Brand Kit tab', () => {
         { name: 'Brand/Clay', hex: '#FF0000' },
         { name: 'color/ink', hex: '#000000' }
       ],
-      texts: [{ name: 'Headings', fontFamily: 'Georgia', fontSize: 32 }]
+      texts: [{ name: 'Headings', fontFamily: 'Georgia', fontSize: 32 }],
+      fonts: ['Georgia']
     })
 
     // The card cowork draws counts every color and font, and notices a logo by its name.
@@ -51,11 +52,17 @@ describe('the Brand Kit tab', () => {
       hasLogo: false
     })
     graph.createNode('FRAME', page.id, { name: 'Logo / Dark' })
+    // Fonts of text layers count too, as a kit drawn without text styles has them.
+    graph.createNode('TEXT', page.id, {
+      name: 'Title',
+      fontFamily: 'Fraunces',
+      styleRuns: [{ start: 0, length: 2, style: { fontFamily: 'DM Sans' } }]
+    })
     expect(brandKitCard(graph, 3)).toEqual({
       colors: ['#FF0000', '#000000'],
       colorCount: 2,
-      fonts: ['Georgia'],
-      fontCount: 1,
+      fonts: ['Georgia', 'Fraunces', 'DM Sans'],
+      fontCount: 3,
       componentCount: 3,
       hasLogo: true
     })

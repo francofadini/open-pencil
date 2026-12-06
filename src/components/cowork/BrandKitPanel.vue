@@ -10,8 +10,9 @@ import { askForBrandKitFile, brandKit, LOGO_NAME } from '@/app/cowork/brand-kit'
 import { useEditorStore } from '@/app/editor/active-store'
 import { useLibraryService } from '@/app/libraries'
 import AssetThumbnail from '@/components/assets-panel/AssetThumbnail.vue'
+import BrandKitLogo from '@/components/cowork/BrandKitLogo.vue'
 import Tip from '@/components/ui/overlay/Tip.vue'
-import { ASSET_GRID_THUMBNAIL_SIZE, ASSET_LIST_THUMBNAIL_SIZE } from '@/constants'
+import { ASSET_GRID_THUMBNAIL_SIZE } from '@/constants'
 
 /**
  * cowork's Brand Kit tab: the colors, text styles, logos, and components of the project's Brand
@@ -114,7 +115,7 @@ async function insert(entry: (typeof assets.value)[number]) {
         </ul>
       </section>
 
-      <section v-if="brandKit.texts.length > 0">
+      <section v-if="brandKit.texts.length > 0 || brandKit.fonts.length > 0">
         <h2 class="mb-2 text-2xs font-semibold text-muted">{{ cowork.text }}</h2>
         <ul class="flex flex-col gap-1.5">
           <li
@@ -125,6 +126,17 @@ async function insert(entry: (typeof assets.value)[number]) {
             <span class="truncate" :style="{ fontFamily: text.fontFamily }">{{ text.name }}</span>
             <span class="shrink-0 text-3xs text-muted">{{ text.fontFamily }}</span>
           </li>
+          <!-- A kit without text styles shows the families its text layers use. -->
+          <template v-if="brandKit.texts.length === 0">
+            <li
+              v-for="family in brandKit.fonts"
+              :key="family"
+              class="truncate"
+              :style="{ fontFamily: family }"
+            >
+              {{ family }}
+            </li>
+          </template>
         </ul>
       </section>
 
@@ -138,16 +150,12 @@ async function insert(entry: (typeof assets.value)[number]) {
               :aria-busy="inserting === entry.asset.key"
               :aria-label="`${cowork.insertComponent}: ${entry.asset.name}`"
               :class="[
-                'flex size-10 cursor-pointer items-center justify-center overflow-hidden rounded-full border border-border bg-hover p-0',
+                'flex h-12 max-w-full min-w-12 cursor-pointer items-center justify-center overflow-hidden rounded-lg border border-border bg-hover px-2 py-1.5',
                 focusStyles.ring
               ]"
               @click="insert(entry)"
             >
-              <AssetThumbnail
-                :png="entry.asset.thumbnail"
-                :alt="entry.asset.name"
-                :size="ASSET_LIST_THUMBNAIL_SIZE"
-              />
+              <BrandKitLogo :png="entry.asset.thumbnail" :alt="entry.asset.name" />
             </button>
           </Tip>
         </div>

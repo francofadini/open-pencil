@@ -5,10 +5,10 @@ import IconScan from '~icons/lucide/scan'
 
 import { resolveEditorProfile } from '@open-pencil/core'
 import { focusStyles } from '@open-pencil/theme'
-import { useEditorCommands } from '@open-pencil/vue/editor/commands'
 import { useMessages } from '@open-pencil/vue/i18n'
 
 import { exportCurrentPage } from '@/app/cowork/export'
+import { zoomToFitClear } from '@/app/cowork/fit'
 import { coworkToolbarCompact, coworkToolbarCramped, coworkToolbarUI } from '@/app/cowork/profile'
 import { useEditorStore } from '@/app/editor/active-store'
 import { toast } from '@/app/shell/ui'
@@ -17,14 +17,13 @@ import Tip from '@/components/ui/overlay/Tip.vue'
 
 /** cowork's toolbar end: zoom to fit, download the page as a picture, and present. */
 const store = useEditorStore()
-const { getCommand } = useEditorCommands()
 const commands = useMessages('commands')
 const slides = useMessages('slides')
 const cowork = useMessages('panels/cowork')
 
-async function download() {
+function download() {
   try {
-    await exportCurrentPage(store)
+    exportCurrentPage(store)
   } catch (error) {
     console.error('[cowork] Export failed', error)
     toast.error(cowork.value.exportFailed)
@@ -56,7 +55,7 @@ function present() {
       :icon="IconScan"
       :label="commands.zoomToFit"
       :ui="coworkToolbarUI"
-      @click="getCommand('view.zoomFit').run()"
+      @click="zoomToFitClear(store)"
     />
   </Tip>
   <Tip :label="cowork.exportPicture">
