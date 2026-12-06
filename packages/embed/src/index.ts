@@ -1,4 +1,5 @@
 export {
+  DOCUMENT_NOT_OPEN,
   EMBED_PROTOCOL_VERSION,
   frameEvents,
   frameMethods,

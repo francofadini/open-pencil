@@ -5,6 +5,7 @@
 import { watch } from 'vue'
 
 import {
+  DOCUMENT_NOT_OPEN,
   serveEmbedder,
   type EmbedHandlers,
   type EmbedListener,
@@ -28,7 +29,7 @@ export interface EmbeddedDocument {
 /** Requests a host answers beyond opening and exporting, such as the cowork profile's. */
 export type EmbedderExtras = Pick<
   EmbedHandlers<FrameMethods>,
-  'automation' | 'publishLibrary' | 'appearance'
+  'automation' | 'publishLibrary' | 'appearance' | 'identity'
 >
 
 export interface EmbedderIo<Document extends EmbeddedDocument> {
@@ -115,6 +116,9 @@ export function startEmbedderBridge<Document extends EmbeddedDocument>(
           latest = existing
           return {}
         }
+        // An empty file stands for a document the page thinks is open; reading it would show a
+        // broken design, so the page is told to send the file itself.
+        if (key !== undefined && file.size === 0) throw new Error(DOCUMENT_NOT_OPEN)
         const opened = await io.open(file)
         if (stopped) return {}
         track(key, opened, save)

@@ -12,6 +12,9 @@ const noResultSchema = v.optional(v.object({}), {})
  */
 const keySchema = v.optional(v.string())
 
+/** The error `open` answers when the page sends an empty file for a key the frame does not have. */
+export const DOCUMENT_NOT_OPEN = 'not-open'
+
 /** A request's arguments and the answer it expects. */
 export type MethodSpec = {
   params: v.GenericSchema<unknown, object>
@@ -30,6 +33,8 @@ export const frameMethods = {
   /**
    * Opens `file` in the frame. With `save`, the document is the page's: saving it, from the
    * menu, the keyboard, autosave, or before closing, asks the page's `save` to keep the file.
+   * With a `key` the frame already has open, it shows that document instead; an empty `file` with
+   * a key it does not have is refused with `DOCUMENT_NOT_OPEN`, so the page sends the real file.
    */
   open: {
     params: v.object({ file: fileSchema, save: v.optional(v.boolean(), false), key: keySchema }),
@@ -95,6 +100,11 @@ export const frameMethods = {
       theme: v.picklist(['light', 'dark']),
       cssVars: v.optional(v.record(v.pipe(v.string(), v.regex(/^--[\w-]+$/)), v.string()))
     }),
+    result: noResultSchema
+  },
+  /** Who the person is, so the comments they write carry their name instead of "You". */
+  identity: {
+    params: v.object({ name: v.pipe(v.string(), v.trim()) }),
     result: noResultSchema
   }
 } satisfies MethodSpecs

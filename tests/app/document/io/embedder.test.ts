@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 
 import { reactive, ref, type Ref } from 'vue'
 
-import { connectOpenPencil } from '@open-pencil/embed'
+import { connectOpenPencil, DOCUMENT_NOT_OPEN } from '@open-pencil/embed'
 import { createDeferred } from '@open-pencil/std/async'
 import { FakeWindow, pair, settle } from '@open-pencil/test-support/embed/windows'
 
@@ -207,6 +207,10 @@ describe('documents the page keeps by key', () => {
 
     await page.request('close', { key: '.canvas/flyer.fig' })
     expect(open.size).toBe(1)
+    // An empty file for a key no longer open is refused, so the page sends the real one.
+    await expect(
+      page.open(new File([], 'flyer.fig'), { save: true, key: '.canvas/flyer.fig' })
+    ).rejects.toThrow(DOCUMENT_NOT_OPEN)
     await page.open(new File(['a'], 'flyer.fig'), { save: true, key: '.canvas/flyer.fig' })
     expect(open.size).toBe(2)
   })

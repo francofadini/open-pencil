@@ -5,6 +5,8 @@ import type { Color } from '@open-pencil/scene-graph/primitives'
 import { randomIndex } from '@open-pencil/std/random'
 
 import { generateGuestName } from '@/app/collab/guest-name'
+import { useCoworkPersonName } from '@/app/cowork/identity'
+import { appRuntimeConfig } from '@/app/runtime/config'
 import { PEER_COLORS } from '@/constants'
 
 export const COLLAB_NAME_STORAGE_KEY = 'op-collab-name'
@@ -18,7 +20,9 @@ export const useCollabIdentity = createGlobalState(() => {
   const storedName = useLocalStorage(COLLAB_NAME_STORAGE_KEY, '')
   const guestName = generateGuestName()
   const color: Color = PEER_COLORS[randomIndex(PEER_COLORS.length)] ?? PEER_COLORS[0]
-  const name = computed(() => storedName.value.trim() || guestName)
+  // cowork names the person itself; nobody there is a generated guest.
+  const coworkName = appRuntimeConfig.profile === 'cowork' ? useCoworkPersonName() : null
+  const name = computed(() => coworkName?.value ?? (storedName.value.trim() || guestName))
   const hasChosenName = computed(() => storedName.value.trim().length > 0)
 
   function setName(next: string) {

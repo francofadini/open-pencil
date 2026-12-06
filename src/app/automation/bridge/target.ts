@@ -1,7 +1,6 @@
 import type { AutomationDocumentSummary } from '@open-pencil/core/tools'
 import { isRecord, type UnknownRecord } from '@open-pencil/std/records'
 
-import { coworkProfile } from '@/app/cowork/profile'
 import type { EditorStore } from '@/app/editor/active-store'
 import { getTabById, getTabForStore, getTabsSnapshot, type Tab } from '@/app/tabs'
 
@@ -153,8 +152,7 @@ export function withSessionDocument(
   session: string | undefined,
   args: UnknownRecord
 ): UnknownRecord {
-  // In cowork the person picks the design an agent works on by showing it.
-  if (session === undefined || coworkProfile || readString(args.document_id)) return args
+  if (session === undefined || readString(args.document_id)) return args
   const remembered = sessionDocuments.get(session)
   if (!remembered) return args
   if (!documentTab(getTabById(remembered.id))) {

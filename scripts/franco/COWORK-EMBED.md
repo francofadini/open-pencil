@@ -35,13 +35,14 @@ with `{ openpencil: 1, reply: id, result }` or `{ ..., error }`; events are
 | Method | Params | What it does |
 | --- | --- | --- |
 | `connect` | `{}` | Answers once the frame listens. |
-| `open` | `{ file: File, save?: boolean, key?: string }` | Opens the file. With `key` (cowork: the project-relative path, e.g. `.canvas/flyer.fig`) the document gets its own hidden tab; opening a key already open only shows it (the file is not read again). With `save`, its saves go to the page's `save`, and keyed documents autosave about 3 s after the last edit. |
+| `open` | `{ file: File, save?: boolean, key?: string }` | Opens the file. With `key` (cowork: the project-relative path, e.g. `.canvas/flyer.fig`) the document gets its own hidden tab; opening a key already open only shows it (the file is not read again), so the page may send an empty `File` then; an empty file for a key the frame does not have open (after a reload, say) is refused with the error `not-open` (`DOCUMENT_NOT_OPEN`, the `EmbedRequestError`'s `message`): send the real file. With `save`, its saves go to the page's `save`, and keyed documents autosave about 3 s after the last edit. |
 | `create` | `{ kind: 'design' \| 'board' \| 'slides', name: string, key?: string }` | A blank document of that kind called `name`, kept by the page; the frame calls `save` with its first file at once. A key already open is only shown. |
 | `close` | `{ key: string }` | Closes that document's tab without saving. |
 | `export` | `{}` | Answers `{ file }`: the last opened or shown document as `.fig`. |
 | `automation` | `{ url: 'ws(s)://…', token: string }` | Connects the editor to the MCP bridge at `url` (cowork: `ws(s)://<its origin>/canvas-bridge`) with the app token. Asking again with the same url and token takes the bridge back if another editor took it (call it when your window regains focus); a different url or token replaces the connection. |
-| `publishLibrary` | `{ file: File, libraryId: string, name: string }` | Publishes the `.fig` as a library (a new revision each call), enables it in every open document and in each document opened or created later, and shows it in the Brand Kit tab. Answers `{ colors, colorCount, fonts, fontCount, componentCount, hasLogo }`: hex `#RRGGBB` of the first six color styles and color variables, how many there are in all, the font families its text styles use (each once) and how many, how many components it publishes, and whether a component or layer is named like a logo (a word starting with "logo"). |
-| `appearance` | `{ theme: 'light' \| 'dark', cssVars?: Record<'--name', string> }` | Sets the editor's theme and CSS custom properties on its root (e.g. `--font-sans`, `--color-accent`, `--color-on-accent`). Variables left out of a later call are removed. |
+| `publishLibrary` | `{ file: File, libraryId: string, name: string }` | Publishes the `.fig` as a library (a new revision each call), enables it in every open document and in each document opened or created later, and shows it in the Brand Kit tab (components named like a logo under Logo, the rest under Components). Answers `{ colors, colorCount, fonts, fontCount, componentCount, hasLogo }`: hex `#RRGGBB` of the first six color styles and color variables, how many there are in all, the font families its text styles use (each once) and how many, how many components it publishes, and whether a component or layer is named like a logo (a word starting with "logo"). |
+| `appearance` | `{ theme: 'light' \| 'dark', cssVars?: Record<'--name', string> }` | Sets the editor's theme and CSS custom properties on its root (e.g. `--font-sans`, `--color-accent`, `--color-on-accent`). Variables left out of a later call are removed. Around the design the canvas is a neutral gray that follows the theme (#F5F5F5 light, #1E1E1E dark), whatever page color the file keeps; the file is not changed. |
+| `identity` | `{ name: string }` | Who the person is: the comments they write carry this name. Until it is sent (or with an empty name) they are "You" in the editor's language. |
 
 ### Frame → page
 
@@ -53,8 +54,10 @@ with `{ openpencil: 1, reply: id, result }` or `{ ..., error }`; events are
 | event `edited` | `{ edited: boolean, key?: string }` | That document has, or no longer has, unsaved edits. |
 | event `openBrandKit` | `{}` | The person clicked "Open the Brand Kit" in the Brand Kit tab. |
 
-Agents' calls that name no document go to the document in front (in cowork, the one the page
-showed last), not to the one the agent session used before.
+Agents' calls that name no document go, as upstream, to the document that agent session last
+worked on, and at first to the one in front, so a person who shows another design mid-turn does
+not pull the agent into it. An agent picks another document with `document_id` from
+`list_documents`.
 
 ## Running the bridge
 

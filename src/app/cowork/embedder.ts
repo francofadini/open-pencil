@@ -1,8 +1,10 @@
 import { createDocumentGraph } from '@open-pencil/core'
+import { messageStores } from '@open-pencil/vue/i18n'
 
 import { connectAutomation } from '@/app/automation/bridge/server'
 import { applyCoworkAppearance } from '@/app/cowork/appearance'
 import { enableBrandKit, onBrandKitFileAsked, publishBrandKit } from '@/app/cowork/brand-kit'
+import { coworkPersonName } from '@/app/cowork/identity'
 import { fitPageToViewport } from '@/app/document/io/browser'
 import type { EmbedderIo } from '@/app/document/io/embedder'
 import type { EditorStore } from '@/app/editor/session'
@@ -35,9 +37,10 @@ async function withBrandKit(store: EditorStore): Promise<EditorStore> {
 
 /**
  * How the editor answers cowork: each design cowork names is a tab of its own, which the hidden
- * tab strip never shows, so an agent working in one keeps working there while the person looks
- * at another; agents reach the editor through the bridge cowork names; the Brand Kit is
- * published from cowork's file; and the look follows cowork's.
+ * tab strip never shows. An agent session keeps working on the design it last worked on (at first
+ * the one in front), so the person can look at another mid-turn without the agent following;
+ * agents reach the editor through the bridge cowork names; the Brand Kit is published from
+ * cowork's file; the look follows cowork's; and comments carry the name cowork gives.
  */
 export function coworkEmbedderIo(): EmbedderIo<EditorStore> {
   let automation: Automation | null = null
@@ -50,7 +53,12 @@ export function coworkEmbedderIo(): EmbedderIo<EditorStore> {
     },
     async create(kind, name) {
       // A new document's page is the gray Figma starts a design on, whichever theme cowork shows.
-      const { store } = createTab(undefined, createDocumentGraph(kind, 'light'))
+      const graph = createDocumentGraph(kind, 'light')
+      // Its first page is named in the screen's language, as the editor names pages it adds.
+      const [page] = graph.getPages()
+      if (page)
+        graph.updateNode(page.id, { name: messageStores.pages.get().pageName({ number: 1 }) })
+      const { store } = createTab(undefined, graph)
       store.renameDocument(name)
       // A deck opens on its first slide, fitted once its canvas has a size.
       if (store.state.focusedSlideId !== null) {
@@ -78,6 +86,10 @@ export function coworkEmbedderIo(): EmbedderIo<EditorStore> {
       },
       async appearance(params) {
         await applyCoworkAppearance(params)
+        return {}
+      },
+      identity({ name }) {
+        coworkPersonName.value = name
         return {}
       }
     },
