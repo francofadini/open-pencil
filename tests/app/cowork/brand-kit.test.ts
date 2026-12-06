@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 
 import { SceneGraph } from '@open-pencil/scene-graph'
 
-import { brandKitSummary } from '@/app/cowork/brand-kit'
+import { brandKitCard, brandKitSummary } from '@/app/cowork/brand-kit'
 import { coworkSidebarBounds } from '@/app/cowork/profile'
 
 describe('the Brand Kit tab', () => {
@@ -42,6 +42,22 @@ describe('the Brand Kit tab', () => {
         { name: 'color/ink', hex: '#000000' }
       ],
       texts: [{ name: 'Headings', fontFamily: 'Georgia', fontSize: 32 }]
+    })
+
+    // The card cowork draws counts every color and font, and notices a logo by its name.
+    expect(brandKitCard(graph, 3)).toMatchObject({
+      colorCount: 2,
+      fonts: ['Georgia'],
+      hasLogo: false
+    })
+    graph.createNode('FRAME', page.id, { name: 'Logo / Dark' })
+    expect(brandKitCard(graph, 3)).toEqual({
+      colors: ['#FF0000', '#000000'],
+      colorCount: 2,
+      fonts: ['Georgia'],
+      fontCount: 1,
+      componentCount: 3,
+      hasLogo: true
     })
   })
 })

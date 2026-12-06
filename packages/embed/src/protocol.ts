@@ -73,7 +73,18 @@ export const frameMethods = {
       libraryId: v.pipe(v.string(), v.nonEmpty()),
       name: v.pipe(v.string(), v.nonEmpty())
     }),
-    result: noResultSchema
+    /** What was published, enough for the page to draw a card of the library. */
+    result: v.object({
+      /** Hex colors (`#RRGGBB`) of the first color styles and variables, at most six. */
+      colors: v.array(v.string()),
+      colorCount: v.number(),
+      /** Font families the text styles use, each once. */
+      fonts: v.array(v.string()),
+      fontCount: v.number(),
+      componentCount: v.number(),
+      /** Whether a component or layer is named like a logo. */
+      hasLogo: v.boolean()
+    })
   },
   /**
    * Follows the page's look: its light or dark theme and, optionally, CSS custom properties such

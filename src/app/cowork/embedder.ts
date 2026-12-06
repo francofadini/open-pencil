@@ -73,8 +73,8 @@ export function coworkEmbedderIo(): EmbedderIo<EditorStore> {
         return {}
       },
       async publishLibrary(params) {
-        await publishBrandKit(params, openDocuments())
-        return {}
+        const { card } = await publishBrandKit(params, openDocuments())
+        return card
       },
       async appearance(params) {
         await applyCoworkAppearance(params)

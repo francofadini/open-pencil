@@ -40,7 +40,7 @@ with `{ openpencil: 1, reply: id, result }` or `{ ..., error }`; events are
 | `close` | `{ key: string }` | Closes that document's tab without saving. |
 | `export` | `{}` | Answers `{ file }`: the last opened or shown document as `.fig`. |
 | `automation` | `{ url: 'ws(s)://…', token: string }` | Connects the editor to the MCP bridge at `url` (cowork: `ws(s)://<its origin>/canvas-bridge`) with the app token. Asking again with the same url and token takes the bridge back if another editor took it (call it when your window regains focus); a different url or token replaces the connection. |
-| `publishLibrary` | `{ file: File, libraryId: string, name: string }` | Publishes the `.fig` as a library (a new revision each call), enables it in every open document and in each document opened or created later, and shows it in the Brand Kit tab. |
+| `publishLibrary` | `{ file: File, libraryId: string, name: string }` | Publishes the `.fig` as a library (a new revision each call), enables it in every open document and in each document opened or created later, and shows it in the Brand Kit tab. Answers `{ colors, colorCount, fonts, fontCount, componentCount, hasLogo }`: hex `#RRGGBB` of the first six color styles and color variables, how many there are in all, the font families its text styles use (each once) and how many, how many components it publishes, and whether a component or layer is named like a logo (a word starting with "logo"). |
 | `appearance` | `{ theme: 'light' \| 'dark', cssVars?: Record<'--name', string> }` | Sets the editor's theme and CSS custom properties on its root (e.g. `--font-sans`, `--color-accent`, `--color-on-accent`). Variables left out of a later call are removed. |
 
 ### Frame → page

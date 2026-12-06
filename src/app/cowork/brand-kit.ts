@@ -8,6 +8,7 @@ import { readFigFile } from '@open-pencil/core/io/formats/fig'
 import { fittedLayerRenderer, renderNodesToImage } from '@open-pencil/core/io/formats/raster'
 import {
   ensureLibraryAssetKeys,
+  isLibraryComponentAsset,
   LIBRARY_THUMBNAIL_SIZE,
   publishableLibraryAssets,
   type LibraryThumbnailRenderer
@@ -67,7 +68,42 @@ export function brandKitSummary(graph: SceneGraph): BrandKitSummary {
     const node = graph.getNode(style.nodeId)
     return node ? [{ name: style.name, fontFamily: node.fontFamily, fontSize: node.fontSize }] : []
   })
-  return { colors: colors.slice(0, MAX_COLORS), texts }
+  return { colors, texts }
+}
+
+/** What cowork draws on its Brand Kit card: a few swatches and how much the kit holds. */
+export interface BrandKitCard {
+  colors: string[]
+  colorCount: number
+  fonts: string[]
+  fontCount: number
+  componentCount: number
+  hasLogo: boolean
+}
+
+/** The most swatches the card shows. */
+const CARD_COLORS = 6
+const LOGO_NAME = /\blogo/i
+
+/** The card for the Brand Kit in `graph`, which publishes `componentCount` components. */
+export function brandKitCard(graph: SceneGraph, componentCount: number): BrandKitCard {
+  const { colors, texts } = brandKitSummary(graph)
+  const fonts = [...new Set(texts.map((text) => text.fontFamily))]
+  let hasLogo = false
+  for (const node of graph.getAllNodes()) {
+    if (LOGO_NAME.test(node.name)) {
+      hasLogo = true
+      break
+    }
+  }
+  return {
+    colors: colors.slice(0, CARD_COLORS).map((color) => color.hex),
+    colorCount: colors.length,
+    fonts,
+    fontCount: fonts.length,
+    componentCount,
+    hasLogo
+  }
 }
 
 /** Draws the published components with an open editor's renderer, once one has drawn. */
@@ -88,32 +124,38 @@ function thumbnailRenderer(editor: EditorStore | null): LibraryThumbnailRenderer
 export async function publishBrandKit(
   { file, libraryId, name }: { file: File; libraryId: string; name: string },
   documents: readonly EditorStore[]
-): Promise<PublishedBrandKit> {
+): Promise<PublishedBrandKit & { card: BrandKitCard }> {
   const graph = await readFigFile(file, { populate: 'all' })
   // Components the file never published get keys from their names, as the Publish dialog gives.
   ensureLibraryAssetKeys(graph)
   const service = useLibraryService()
   const latest = (await service.listLibraries()).find((entry) => entry.libraryId === libraryId)
+  const assets = publishableLibraryAssets(graph)
   const revision = await service.publish({
     libraryId,
     name,
     graph,
-    assetIds: publishableLibraryAssets(graph).map((asset) => asset.sourceId),
+    assetIds: assets.map((asset) => asset.sourceId),
     previousRevisionId: latest?.latestRevisionId ?? null,
     renderThumbnail: thumbnailRenderer(getActiveEditorStoreOrNull())
   })
+  const { colors, texts } = brandKitSummary(graph)
   const published = {
     libraryId,
     revisionId: revision.manifest.revisionId,
     name,
-    ...brandKitSummary(graph)
+    colors: colors.slice(0, MAX_COLORS),
+    texts
   }
   brandKit.value = published
   for (const document of documents) await enableBrandKit(document)
   // Enabling reads each document's libraries in turn; the panels follow the one in front.
   const active = getActiveEditorStoreOrNull()
   if (active) await service.refresh(active)
-  return published
+  return {
+    ...published,
+    card: brandKitCard(graph, assets.filter(isLibraryComponentAsset).length)
+  }
 }
 
 /** Enables the published Brand Kit in `document`, unless it already uses that revision. */
