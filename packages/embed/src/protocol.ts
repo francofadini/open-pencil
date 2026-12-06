@@ -6,6 +6,11 @@ export const EMBED_PROTOCOL_VERSION = 1
 const fileSchema = v.instance(File)
 const noParamsSchema = v.optional(v.object({}), {})
 const noResultSchema = v.optional(v.object({}), {})
+/**
+ * The page's own name for a document, such as the path it keeps the file at: a document opened or
+ * created with one is a tab of its own, and every save and event about it carries it.
+ */
+const keySchema = v.optional(v.string())
 
 /** A request's arguments and the answer it expects. */
 export type MethodSpec = {
@@ -27,17 +32,66 @@ export const frameMethods = {
    * menu, the keyboard, autosave, or before closing, asks the page's `save` to keep the file.
    */
   open: {
-    params: v.object({ file: fileSchema, save: v.optional(v.boolean(), false) }),
+    params: v.object({ file: fileSchema, save: v.optional(v.boolean(), false), key: keySchema }),
     result: noResultSchema
   },
   /** The open document as a `.fig` file, which the frame then counts as saved, as a download. */
-  export: { params: noParamsSchema, result: v.object({ file: fileSchema }) }
+  export: { params: noParamsSchema, result: v.object({ file: fileSchema }) },
+  /**
+   * Starts an empty document of `kind`, named `name`, which the page keeps as `open` with `save`
+   * does: the frame asks the page's `save` for its first file at once.
+   */
+  create: {
+    params: v.object({
+      kind: v.picklist(['design', 'board', 'slides']),
+      name: v.pipe(v.string(), v.trim(), v.nonEmpty()),
+      key: keySchema
+    }),
+    result: noResultSchema
+  },
+  /** Closes the document the page opened or created with `key`, without saving it again. */
+  close: { params: v.object({ key: v.string() }), result: noResultSchema },
+  /**
+   * Connects the frame's automation to an MCP bridge at `url` (`ws:` or `wss:`) with the app's
+   * `token`, so agents edit the document in front. Asking again with the same bridge reconnects
+   * only when another frame took the bridge over.
+   */
+  automation: {
+    params: v.object({
+      url: v.pipe(v.string(), v.regex(/^wss?:\/\//)),
+      token: v.pipe(v.string(), v.nonEmpty())
+    }),
+    result: noResultSchema
+  },
+  /**
+   * Publishes `file` as the library `libraryId`, called `name`, as a new revision each time, and
+   * enables it in every open document.
+   */
+  publishLibrary: {
+    params: v.object({
+      file: fileSchema,
+      libraryId: v.pipe(v.string(), v.nonEmpty()),
+      name: v.pipe(v.string(), v.nonEmpty())
+    }),
+    result: noResultSchema
+  },
+  /**
+   * Follows the page's look: its light or dark theme and, optionally, CSS custom properties such
+   * as `--font-sans` or an accent color, set on the frame's root element.
+   */
+  appearance: {
+    params: v.object({
+      theme: v.picklist(['light', 'dark']),
+      cssVars: v.optional(v.record(v.pipe(v.string(), v.regex(/^--[\w-]+$/)), v.string()))
+    }),
+    result: noResultSchema
+  }
 } satisfies MethodSpecs
 
 /** What the frame asks of the page. */
 export const pageMethods = {
   /** Keeps the document's file. The frame counts the document saved once this answers. */
-  save: { params: v.object({ file: fileSchema }), result: noResultSchema }
+  save: { params: v.object({ file: fileSchema, key: keySchema }), result: noResultSchema }
 } satisfies MethodSpecs
 
 /** What the frame tells the page. */
@@ -48,9 +102,11 @@ export const frameEvents = {
    */
   ready: v.object({}),
   /** The frame shows a document, by its name. */
-  opened: v.object({ name: v.string() }),
+  opened: v.object({ name: v.string(), key: keySchema }),
   /** The open document's edits are, or are no longer, unsaved. */
-  edited: v.object({ edited: v.boolean() })
+  edited: v.object({ edited: v.boolean(), key: keySchema }),
+  /** The person asked to open the Brand Kit's own file, which the page keeps. */
+  openBrandKit: v.object({})
 } satisfies EventSpecs
 
 export type FrameMethods = typeof frameMethods

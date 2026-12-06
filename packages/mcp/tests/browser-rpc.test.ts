@@ -4,6 +4,8 @@ import { createServer, type Server } from 'node:http'
 
 import { WebSocket, WebSocketServer } from 'ws'
 
+import { APP_REPLACED_CLOSE_CODE } from '@open-pencil/collab/automation'
+
 import { createMCPAccess } from '#mcp/auth'
 import { createBrowserRPCBridge } from '#mcp/browser-rpc'
 
@@ -165,6 +167,23 @@ describe('BrowserRpcBridge reconnection', () => {
     await expect(rpcPromise).rejects.toThrow('Browser reconnected')
     const elapsed = Date.now() - start
     expect(elapsed).toBeLessThan(5_000)
+  })
+
+  test('closes a replaced app with the code that tells it not to take the bridge back', async () => {
+    const pairA = await setupWsPair()
+    track(pairA)
+    const pairB = await setupWsPair()
+    track(pairB)
+    const bridge = createBrowserRPCBridge({
+      access: createMCPAccess(AUTH_TOKEN, null),
+      onConnectionChange: () => undefined
+    })
+    await registerBrowser(pairA.serverWs, pairA.clientWs, bridge)
+    const closed = new Promise<number>((resolve) => {
+      pairA.clientWs.once('close', resolve)
+    })
+    await registerBrowser(pairB.serverWs, pairB.clientWs, bridge)
+    expect(await closed).toBe(APP_REPLACED_CLOSE_CODE)
   })
 
   test('keeps connection waiters pending across browser reconnects', async () => {

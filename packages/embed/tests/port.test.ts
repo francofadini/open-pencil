@@ -37,6 +37,81 @@ describe('readEmbedderOrigin', () => {
     }
     expect(readEmbedderOrigin('')).toBeNull()
   })
+
+  test('reads an app’s own scheme only when asked to', () => {
+    const desktop = `?embedder=${encodeURIComponent('t3code://App/')}`
+    expect(readEmbedderOrigin(desktop)).toBeNull()
+    expect(readEmbedderOrigin(desktop, { customSchemes: true })).toBe('t3code://app')
+    for (const given of ['file://host', 'blob://x', 'data://x', 't3code://app/a', 't3code:']) {
+      expect(
+        readEmbedderOrigin(`?embedder=${encodeURIComponent(given)}`, { customSchemes: true })
+      ).toBeNull()
+    }
+  })
+})
+
+describe('documents the page names', () => {
+  test('carry their key in what the frame opens, saves, and says', async () => {
+    const { pageWindow, frameWindow, toPage, element } = windows()
+    const opened: Array<string | undefined> = []
+    const connection = serveEmbedder({
+      origin: PAGE,
+      listener: frameWindow,
+      page: toPage,
+      handlers: {
+        open: ({ key }) => {
+          opened.push(key)
+          return {}
+        },
+        create: ({ kind, name, key }) => {
+          opened.push(`${kind}:${name}:${key}`)
+          return {}
+        }
+      }
+    })
+    const kept: Array<string | undefined> = []
+    const page = await connectOpenPencil(element, {
+      listener: pageWindow,
+      save: ({ key }) => {
+        kept.push(key)
+        return {}
+      }
+    })
+    const edits: Array<string | undefined> = []
+    page.on('edited', ({ key }) => edits.push(key))
+
+    await page.open(new File(['x'], 'flyer.fig'), { save: true, key: '.canvas/flyer.fig' })
+    await page.request('create', { kind: 'board', name: 'Ideas', key: '.canvas/ideas.jam' })
+    await expect(page.request('create', { kind: 'design', name: ' ' })).rejects.toThrow(
+      'create got bad arguments'
+    )
+    await connection.request('save', {
+      file: new File(['y'], 'flyer.fig'),
+      key: '.canvas/flyer.fig'
+    })
+    connection.tell('edited', { edited: true, key: '.canvas/flyer.fig' })
+    await settle()
+    expect(opened).toEqual(['.canvas/flyer.fig', 'board:Ideas:.canvas/ideas.jam'])
+    expect(kept).toEqual(['.canvas/flyer.fig'])
+    expect(edits).toEqual(['.canvas/flyer.fig'])
+  })
+
+  test('refuses an automation address that is not a socket', async () => {
+    const { pageWindow, frameWindow, toPage, element } = windows()
+    serveEmbedder({
+      origin: PAGE,
+      listener: frameWindow,
+      page: toPage,
+      handlers: { automation: () => ({}) }
+    })
+    const page = await connectOpenPencil(element, { listener: pageWindow })
+    await expect(
+      page.request('automation', { url: 'https://host.example/bridge', token: 't' })
+    ).rejects.toThrow('automation got bad arguments')
+    await expect(
+      page.request('automation', { url: 'wss://host.example/canvas-bridge', token: 't' })
+    ).resolves.toEqual({})
+  })
 })
 
 describe('a frame and its page', () => {

@@ -17,6 +17,7 @@ export {
 } from './port'
 export {
   readEmbedderOrigin,
+  type ReadEmbedderOptions,
   serveEmbedder,
   type EmbedderConnection,
   type ServeEmbedderOptions

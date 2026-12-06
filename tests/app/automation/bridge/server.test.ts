@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 
+import { APP_REPLACED_CLOSE_CODE } from '@open-pencil/collab/automation'
 import { SceneGraph } from '@open-pencil/scene-graph'
 import { expectDefined } from '@open-pencil/test-support/assert'
 import { asDouble } from '@open-pencil/test-support/doubles'
@@ -98,6 +99,25 @@ describe('automation bridge sessions', () => {
     openBridge()
     old.socket.closed()
     expect(agents()).toHaveLength(0)
+  })
+})
+
+describe('automation bridge taken over by another app', () => {
+  test('waits for its person to come back, then registers once', () => {
+    const timers = spyOn(globalThis, 'setTimeout')
+    try {
+      const { bridge, socket } = openBridge()
+      socket.readyState = 3
+      socket.onclose?.({ code: APP_REPLACED_CLOSE_CODE, reason: 'Another app registered' })
+      expect(timers).not.toHaveBeenCalled()
+
+      bridge.reclaim()
+      bridge.reclaim()
+      expect(FakeSocket.opened).toHaveLength(2)
+      bridge.disconnect()
+    } finally {
+      timers.mockRestore()
+    }
   })
 })
 

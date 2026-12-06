@@ -1,6 +1,10 @@
 import * as v from 'valibot'
 
-import { automationMessageTextSchema, type AutomationMessage } from '@open-pencil/collab/automation'
+import {
+  APP_REPLACED_CLOSE_CODE,
+  automationMessageTextSchema,
+  type AutomationMessage
+} from '@open-pencil/collab/automation'
 import { errorMessage } from '@open-pencil/std/errors'
 import { randomHex } from '@open-pencil/std/random'
 /**
@@ -50,6 +54,8 @@ export function connectAutomation(
   let ws: WebSocket | null = null
   let reconnectTimer: ReturnType<typeof setTimeout> | undefined
   let intentionalDisconnect = false
+  /** Whether another app's registration closed this one's socket, which then waits. */
+  let replaced = false
 
   const { handleRequest: handleAutomationRequest } = createAutomationCommandHandlers(
     makeFigmaFromStore,
@@ -151,6 +157,11 @@ export function connectAutomation(
         endAgentSession(id)
       }
       if (intentionalDisconnect || event.code === 1000) return
+      // Another app took the bridge; this one takes it back when its person returns to it.
+      if (event.code === APP_REPLACED_CLOSE_CODE) {
+        replaced = true
+        return
+      }
       console.warn('[Automation] WebSocket closed:', `code=${event.code} reason=${event.reason}`)
       scheduleReconnect()
     }
@@ -166,13 +177,33 @@ export function connectAutomation(
     reconnectTimer = setTimeout(connect, RECONNECT_DELAY_MS)
   }
 
+  /** Registers again after another app took the bridge, as when this one's person returns. */
+  function reclaim() {
+    if (!replaced || intentionalDisconnect) return
+    replaced = false
+    connect()
+  }
+
+  const reclaimWhenVisible = () => {
+    if (document.visibilityState === 'visible') reclaim()
+  }
+  const hasDocument = typeof document !== 'undefined'
+  if (hasDocument) {
+    window.addEventListener('focus', reclaim)
+    document.addEventListener('visibilitychange', reclaimWhenVisible)
+  }
+
   function disconnect() {
     intentionalDisconnect = true
     clearTimeout(reconnectTimer)
+    if (hasDocument) {
+      window.removeEventListener('focus', reclaim)
+      document.removeEventListener('visibilitychange', reclaimWhenVisible)
+    }
     ws?.close()
     ws = null
   }
 
   connect()
-  return { disconnect, token }
+  return { disconnect, reclaim, token }
 }

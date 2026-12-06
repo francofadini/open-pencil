@@ -14,6 +14,13 @@ export {
   type AutomationResponse
 } from './schema'
 
+/**
+ * The close code of an app's socket that another app's registration replaced: the bridge serves
+ * one app at a time, so the replaced one waits for its person to come back rather than taking
+ * the bridge back at once.
+ */
+export const APP_REPLACED_CLOSE_CODE = 4000
+
 const encoder = new TextEncoder()
 const decoder = new TextDecoder()
 

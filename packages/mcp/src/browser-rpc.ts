@@ -4,6 +4,7 @@ import * as v from 'valibot'
 import type { WebSocket } from 'ws'
 
 import {
+  APP_REPLACED_CLOSE_CODE,
   automationRegisterSchema,
   automationRequestSchema,
   automationResponseSchema,
@@ -274,8 +275,9 @@ export function createBrowserRPCBridge({
       // handleClose for the old socket returns early (browserWs is already
       // set to the new socket, so browserWs !== previousBrowserWs).
       rejectAllPending('Browser reconnected')
+      // A code of its own, so the replaced app waits instead of taking the bridge straight back.
       if (previousBrowserWs.readyState === ws.OPEN) {
-        previousBrowserWs.close()
+        previousBrowserWs.close(APP_REPLACED_CLOSE_CODE, 'Another app registered')
       }
     }
     notifyConnectionWaiters()

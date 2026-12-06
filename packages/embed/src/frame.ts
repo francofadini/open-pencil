@@ -9,19 +9,53 @@ import { frameEvents, frameMethods, pageMethods, type FrameMethods } from './pro
  * than an `http:` or `https:` origin. Credentials, a path, a query, or a fragment after the origin
  * are refused rather than dropped, so a typo cannot widen who the frame answers.
  */
-export function readEmbedderOrigin(search: string): string | null {
+export function readEmbedderOrigin(
+  search: string,
+  { customSchemes = false }: ReadEmbedderOptions = {}
+): string | null {
   const value = getQuery(search).embedder
   const given = Array.isArray(value) ? value.at(-1) : value
   if (typeof given !== 'string') return null
   const { protocol, auth, host, pathname, search: query, hash } = parseURL(given)
-  if (protocol !== 'https:' && protocol !== 'http:') return null
   if (auth || !host || (pathname !== '' && pathname !== '/') || query || hash) return null
+  if (protocol !== 'https:' && protocol !== 'http:') {
+    if (!protocol || !customSchemes || !isCustomScheme(protocol)) return null
+    // `URL` gives such an origin as "null"; a browser that registered the scheme as standard
+    // writes `MessageEvent.origin` as scheme, `//`, and the host in lowercase.
+    return `${protocol}//${host.toLowerCase()}`
+  }
   // Written as the browser writes origins, which is what a message's origin is compared with.
   return URL.canParse(given) ? new URL(given).origin : null
 }
 
+export type ReadEmbedderOptions = {
+  /**
+   * Also accepts an app's own scheme, such as a desktop shell's `t3code://app`, whose pages a
+   * frame may live in. Schemes the web gives other meanings stay refused.
+   */
+  customSchemes?: boolean
+}
+
+/** Schemes that name no app's own pages, or whose origins are opaque. */
+const WEB_SCHEMES = new Set([
+  'about:',
+  'blob:',
+  'chrome:',
+  'data:',
+  'file:',
+  'filesystem:',
+  'ftp:',
+  'mailto:',
+  'ws:',
+  'wss:'
+])
+
+function isCustomScheme(protocol: string): boolean {
+  return /^[a-z][a-z0-9+.-]*:$/.test(protocol) && !WEB_SCHEMES.has(protocol)
+}
+
 export type ServeEmbedderOptions = {
-  /** The page's origin, as `readEmbedderOrigin` reads it. */
+  /** The page's origin, as `readEmbedderOrigin` reads it, compared as written. */
   origin: string
   /** The frame's own window. */
   listener: EmbedListener

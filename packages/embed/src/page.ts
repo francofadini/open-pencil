@@ -35,11 +35,16 @@ type PagePort = EmbedPort<PageMethods, FrameMethods, FrameEvents, Record<never, 
 
 /** The page's handle on a connected OpenPencil frame. */
 export type OpenPencilEditor = {
-  /** Opens `file` in the frame; with `save`, the frame saves it through the page's `save`. */
-  open: (file: File, options?: { save?: boolean }) => Promise<object>
+  /**
+   * Opens `file` in the frame; with `save`, the frame saves it through the page's `save`. With
+   * `key`, the document gets a tab of its own, which opening the same key again only shows.
+   */
+  open: (file: File, options?: { save?: boolean; key?: string }) => Promise<object>
   /** The open document as a `.fig` file, which the frame counts as saved, as a download. */
   export: () => Promise<File>
-  /** Hears the frame's `opened` and `edited`; returns a function that stops. */
+  /** The frame's other requests, as `frameMethods` declares them. */
+  request: PagePort['request']
+  /** Hears the frame's `opened`, `edited`, and `openBrandKit`; returns a function that stops. */
   on: PagePort['on']
   /** Stops talking to the frame; requests still waiting are refused. */
   close: () => void
@@ -67,8 +72,10 @@ function connectTo(
     handlers: { save }
   })
   const editor: OpenPencilEditor = {
-    open: (file, options = {}) => port.request('open', { file, save: options.save ?? false }),
+    open: (file, options = {}) =>
+      port.request('open', { file, save: options.save ?? false, key: options.key }),
     export: async () => (await port.request('export')).file,
+    request: port.request,
     on: port.on,
     close: port.close
   }
