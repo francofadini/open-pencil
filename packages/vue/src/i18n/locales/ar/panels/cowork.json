@@ -5,6 +5,8 @@
   "noBrandKitHint": "يمكن للمساعد إنشاؤه لك: اطلبه في المحادثة.",
   "colors": "الألوان",
   "text": "الخطوط",
+  "titles": "العناوين",
+  "bodyText": "النصوص",
   "logo": "الشعار",
   "components": "القطع",
   "insertComponent": "إضافة إلى التصميم",

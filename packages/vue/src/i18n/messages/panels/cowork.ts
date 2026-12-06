@@ -11,6 +11,10 @@ export const coworkPanelMessageDefaults = {
   colors: 'Colors',
   /** The Brand Kit's text styles. */
   text: 'Fonts',
+  /** The Brand Kit's font for titles, when it has no text styles to name it. */
+  titles: 'Titles',
+  /** The Brand Kit's font for running text, when it has no text styles to name it. */
+  bodyText: 'Text',
   /** The Brand Kit's logos: its components named like a logo. */
   logo: 'Logo',
   /** The Brand Kit's components, which a click places on the design. */

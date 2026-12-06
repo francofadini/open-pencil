@@ -126,15 +126,17 @@ async function insert(entry: (typeof assets.value)[number]) {
             <span class="truncate" :style="{ fontFamily: text.fontFamily }">{{ text.name }}</span>
             <span class="shrink-0 text-3xs text-muted">{{ text.fontFamily }}</span>
           </li>
-          <!-- A kit without text styles shows the families its text layers use. -->
+          <!-- A kit without text styles shows its text layers' families, the largest for titles. -->
           <template v-if="brandKit.texts.length === 0">
             <li
-              v-for="family in brandKit.fonts"
+              v-for="(family, index) in brandKit.fonts"
               :key="family"
-              class="truncate"
-              :style="{ fontFamily: family }"
+              class="flex items-baseline justify-between gap-2"
             >
-              {{ family }}
+              <span class="truncate" :style="{ fontFamily: family }">
+                {{ [cowork.titles, cowork.bodyText][index] ?? family }}
+              </span>
+              <span v-if="index < 2" class="shrink-0 text-3xs text-muted">{{ family }}</span>
             </li>
           </template>
         </ul>

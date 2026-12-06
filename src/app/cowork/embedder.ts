@@ -1,10 +1,10 @@
 import { createDocumentGraph } from '@open-pencil/core'
-import { messageStores } from '@open-pencil/vue/i18n'
 
 import { connectAutomation } from '@/app/automation/bridge/server'
 import { applyCoworkAppearance } from '@/app/cowork/appearance'
 import { enableBrandKit, onBrandKitFileAsked, publishBrandKit } from '@/app/cowork/brand-kit'
 import { coworkPersonName } from '@/app/cowork/identity'
+import { localizedPageName } from '@/app/cowork/pages'
 import { fitPageToViewport } from '@/app/document/io/browser'
 import type { EmbedderIo } from '@/app/document/io/embedder'
 import type { EditorStore } from '@/app/editor/session'
@@ -56,8 +56,7 @@ export function coworkEmbedderIo(): EmbedderIo<EditorStore> {
       const graph = createDocumentGraph(kind, 'light')
       // Its first page is named in the screen's language, as the editor names pages it adds.
       const [page] = graph.getPages()
-      if (page)
-        graph.updateNode(page.id, { name: messageStores.pages.get().pageName({ number: 1 }) })
+      if (page) graph.updateNode(page.id, { name: localizedPageName(1) })
       const { store } = createTab(undefined, graph)
       store.renameDocument(name)
       // A deck opens on its first slide, fitted once its canvas has a size.

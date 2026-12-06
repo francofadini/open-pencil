@@ -29,7 +29,10 @@ export type BrandKitText = { name: string; fontFamily: string; fontSize: number 
 export interface BrandKitSummary {
   colors: BrandKitColor[]
   texts: BrandKitText[]
-  /** Every font family the kit uses, in its text styles and then its text layers. */
+  /**
+   * Every font family the kit uses: its text styles' and then its text layers', these from the
+   * one set largest, so without text styles the first is the titles' and the second the text's.
+   */
   fonts: string[]
 }
 
@@ -71,14 +74,20 @@ export function brandKitSummary(graph: SceneGraph): BrandKitSummary {
     const node = graph.getNode(style.nodeId)
     return node ? [{ name: style.name, fontFamily: node.fontFamily, fontSize: node.fontSize }] : []
   })
-  // A kit drawn without text styles shows its fonts in its text layers, run by run.
-  const families = texts.map((text) => text.fontFamily)
+  // A kit drawn without text styles shows its fonts in its text layers, run by run, the family
+  // set largest first, as the one for titles.
+  const largest = new Map<string, number>()
+  const note = (family: string | undefined, size: number) => {
+    if (family?.trim()) largest.set(family, Math.max(largest.get(family) ?? 0, size))
+  }
   for (const node of graph.getAllNodes()) {
     if (node.type !== 'TEXT' || node.sharedStyleType || node.internalOnly) continue
-    families.push(node.fontFamily)
-    for (const run of node.styleRuns) if (run.style.fontFamily) families.push(run.style.fontFamily)
+    note(node.fontFamily, node.fontSize)
+    for (const run of node.styleRuns)
+      note(run.style.fontFamily, run.style.fontSize ?? node.fontSize)
   }
-  return { colors, texts, fonts: uniq(families.filter((family) => family.trim() !== '')) }
+  const bySize = [...largest].sort((a, b) => b[1] - a[1]).map(([family]) => family)
+  return { colors, texts, fonts: uniq([...texts.map((text) => text.fontFamily), ...bySize]) }
 }
 
 /** What cowork draws on its Brand Kit card: a few swatches and how much the kit holds. */

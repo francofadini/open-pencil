@@ -5,6 +5,8 @@
   "noBrandKitHint": "アシスタントが作成できます。チャットで頼んでください。",
   "colors": "カラー",
   "text": "フォント",
+  "titles": "見出し",
+  "bodyText": "本文",
   "logo": "ロゴ",
   "components": "パーツ",
   "insertComponent": "デザインに追加",

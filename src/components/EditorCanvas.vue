@@ -304,14 +304,15 @@ const valueEditorIcon = computed(() => {
 
 const { isMobile } = useViewportKind()
 // An overview of the page, as editing chrome: hidden with the interface and where nothing is edited.
+// cowork keeps it in every kind of document, its toolbar staying while the panel is hidden.
 const minimapShown = computed(
   () =>
     appRuntimeConfig.showMinimap &&
     appPreferences.value.navigation.showMinimap &&
-    store.state.showUI &&
+    (store.state.showUI || coworkProfile) &&
     !isMobile.value &&
     paneProfile.value.editChrome &&
-    paneProfile.value.minimap
+    (paneProfile.value.minimap || coworkProfile)
 )
 
 const eyedropperLoupe = useEyedropperLoupe(store, canvasRef, () => isActivePane.value)

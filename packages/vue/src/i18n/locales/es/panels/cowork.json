@@ -5,6 +5,8 @@
   "noBrandKitHint": "El asistente puede armarlo por vos: pedíselo en el chat.",
   "colors": "Colores",
   "text": "Letras",
+  "titles": "Títulos",
+  "bodyText": "Textos",
   "logo": "Logo",
   "components": "Piezas",
   "insertComponent": "Agregar al diseño",

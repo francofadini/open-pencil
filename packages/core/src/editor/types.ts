@@ -162,6 +162,8 @@ export interface EditorSharedState {
   showPixelGrid?: boolean
   /** Draw the selection's width × height under it, as Figma does; shown unless false. */
   showSizeLabels?: boolean
+  /** Draw component sets' dashed borders and components' name labels; shown unless false. */
+  showComponentChrome?: boolean
   /** The gradient being edited, whose handles the canvas draws and drags. */
   gradientEdit?: GradientEdit | null
   /** The progressive blur being edited, whose start and end the canvas draws and drags. */

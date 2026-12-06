@@ -95,8 +95,14 @@ export function startCoworkProfile(): void {
   watch(
     () => activeTab.value?.store,
     (store) => {
-      if (store && store.state.hostRestrictions.tools !== COWORK_TOOLS) {
+      if (!store) return
+      if (store.state.hostRestrictions.tools !== COWORK_TOOLS) {
         store.setHostRestrictions({ tools: COWORK_TOOLS })
+      }
+      // Designs show clean, without the component borders and labels an editor draws.
+      if (store.state.showComponentChrome !== false) {
+        store.state.showComponentChrome = false
+        store.requestRepaint()
       }
     },
     { immediate: true }

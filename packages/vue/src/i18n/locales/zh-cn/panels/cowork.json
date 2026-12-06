@@ -5,6 +5,8 @@
   "noBrandKitHint": "助手可以为你创建：在聊天中提出即可。",
   "colors": "颜色",
   "text": "字体",
+  "titles": "标题",
+  "bodyText": "正文",
   "logo": "标志",
   "components": "组件",
   "insertComponent": "添加到设计",

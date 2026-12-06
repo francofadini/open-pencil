@@ -54,9 +54,10 @@ describe('the Brand Kit tab', () => {
     graph.createNode('FRAME', page.id, { name: 'Logo / Dark' })
     // Fonts of text layers count too, as a kit drawn without text styles has them.
     graph.createNode('TEXT', page.id, {
-      name: 'Title',
-      fontFamily: 'Fraunces',
-      styleRuns: [{ start: 0, length: 2, style: { fontFamily: 'DM Sans' } }]
+      name: 'Body',
+      fontFamily: 'DM Sans',
+      fontSize: 16,
+      styleRuns: [{ start: 0, length: 2, style: { fontFamily: 'Fraunces', fontSize: 48 } }]
     })
     expect(brandKitCard(graph, 3)).toEqual({
       colors: ['#FF0000', '#000000'],

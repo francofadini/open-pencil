@@ -62,15 +62,17 @@ const layers = computed(() => {
   })
 })
 
-const content = computed(() =>
-  layers.value.reduce<VisualBounds | null>(
-    (union, layer) => unionVisualBounds(union, layer.bounds),
-    null
-  )
-)
-
 const viewport = computed(() =>
   viewportBounds(view, Math.max(areaWidth.value, 1), Math.max(areaHeight.value, 1))
+)
+
+// cowork keeps the map on an empty page too, showing just the view.
+const content = computed(
+  () =>
+    layers.value.reduce<VisualBounds | null>(
+      (union, layer) => unionVisualBounds(union, layer.bounds),
+      null
+    ) ?? (coworkProfile ? viewport.value : null)
 )
 
 // While the view moves the map only grows, and it fits again once the view is still.

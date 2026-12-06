@@ -5,6 +5,8 @@
   "noBrandKitHint": "Der Assistent kann es für dich erstellen: Bitte ihn im Chat darum.",
   "colors": "Farben",
   "text": "Schriften",
+  "titles": "Überschriften",
+  "bodyText": "Fließtext",
   "logo": "Logo",
   "components": "Elemente",
   "insertComponent": "Zum Design hinzufügen",

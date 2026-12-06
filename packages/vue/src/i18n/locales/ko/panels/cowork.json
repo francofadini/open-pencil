@@ -5,6 +5,8 @@
   "noBrandKitHint": "어시스턴트가 만들어 줄 수 있습니다. 채팅에서 요청하세요.",
   "colors": "색상",
   "text": "글꼴",
+  "titles": "제목",
+  "bodyText": "본문",
   "logo": "로고",
   "components": "요소",
   "insertComponent": "디자인에 추가",

@@ -67,7 +67,7 @@ export function drawLabelPass(
   drawSectionTitles(r, canvas, graph, overlays)
   profiler.endPhase('render:sectionTitles')
   profiler.beginPhase('render:componentLabels')
-  drawComponentLabels(r, canvas, graph, overlays)
+  if (overlays?.showComponentChrome !== false) drawComponentLabels(r, canvas, graph, overlays)
   profiler.endPhase('render:componentLabels')
 }
 
@@ -179,7 +179,8 @@ export function drawOverlayPass(
       : overlays.hoveredNodeId
   // Over the design and under every editing outline, as in Figma.
   if (overlays.showPixelGrid) drawPixelGrid(r, canvas)
-  drawComponentSetBorders(r, canvas, graph, overlays.rotationPreview)
+  if (overlays.showComponentChrome !== false)
+    drawComponentSetBorders(r, canvas, graph, overlays.rotationPreview)
   drawCodeFocus(r, canvas, graph, overlays.codeFocusNodeId, overlays.rotationPreview)
   if (!measuring)
     drawSlotOutlines(r, canvas, graph, selectedIds, hoveredNodeId, overlays.rotationPreview)

@@ -9,6 +9,7 @@ import { useMessages } from '@open-pencil/vue/i18n'
 import { PageListRoot } from '@open-pencil/vue/primitives/PageList'
 import { useFlatReorderDrag } from '@open-pencil/vue/shared/drag'
 
+import { localizedPageName } from '@/app/cowork/pages'
 import { coworkProfile } from '@/app/cowork/profile'
 import { useActiveEditorStoreRef } from '@/app/editor/active-store'
 import { presenceByPage } from '@/app/presence/registry'
@@ -43,6 +44,14 @@ const pageListStyles = tv(pageListTheme)
 const baseStyles = pageListStyles()
 
 const storeRef = useActiveEditorStoreRef()
+
+/** cowork names a page the person adds in the screen's language, as it names the first one. */
+function nameAddedPage() {
+  const store = storeRef.value
+  const added = store?.graph.getPages().at(-1)
+  if (!coworkProfile || !store || !added) return
+  store.renamePage(added.id, localizedPageName(store.graph.getPages().length))
+}
 /** Who works on each page: people in the room and active agents. */
 const pagePresence = computed(() =>
   storeRef.value ? presenceByPage(storeRef.value) : new Map<string, never[]>()
@@ -99,7 +108,7 @@ function setupPageRowRef(
 </script>
 
 <template>
-  <PageListRoot v-slot="{ pages, currentPageId, isDivider, actions }">
+  <PageListRoot v-slot="{ pages, currentPageId, isDivider, actions }" @add="nameAddedPage">
     <div data-test-id="pages-panel" :class="baseStyles.panel()">
       <div :class="baseStyles.header()">
         <span data-test-id="pages-header" :class="baseStyles.title()">{{ panels.pages }}</span>

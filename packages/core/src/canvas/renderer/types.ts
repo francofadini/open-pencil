@@ -74,6 +74,8 @@ export interface RenderOverlays {
   showPixelGrid?: boolean
   /** Draw the selection's size under it; drawn unless false. */
   showSizeLabels?: boolean
+  /** Draw component sets' dashed borders and components' name labels; drawn unless false. */
+  showComponentChrome?: boolean
   /** The gradient whose handles to draw in place of the selection. */
   gradientEdit?: GradientEdit | null
   /** The progressive blur whose start and end handles to draw in place of the selection. */
