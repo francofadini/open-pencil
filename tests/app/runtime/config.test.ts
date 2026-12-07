@@ -17,7 +17,8 @@ describe('app runtime configuration', () => {
       showMinimap: false,
       collaborationTransport: 'test',
       collaborationRelayURL: 'ws://localhost:4000',
-      profile: null
+      profile: null,
+      layout: null
     })
   })
 
@@ -35,7 +36,8 @@ describe('app runtime configuration', () => {
       showMinimap: true,
       collaborationTransport: 'default',
       collaborationRelayURL: null,
-      profile: null
+      profile: null,
+      layout: null
     })
   })
 })

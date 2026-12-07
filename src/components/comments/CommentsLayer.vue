@@ -10,7 +10,7 @@ import { useMessages } from '@open-pencil/vue/i18n'
 
 import { commentPreview } from '@/app/comments/format'
 import { useComments } from '@/app/comments/use'
-import { coworkProfile } from '@/app/cowork/profile'
+import { coworkPhone, coworkProfile } from '@/app/cowork/profile'
 import { useActiveEditorStoreRef, useEditorStore } from '@/app/editor/active-store'
 import { isTabLeave } from '@/app/shell/tab-leave'
 import AppContextMenuRoot from '@/components/ui/menu/AppContextMenuRoot.vue'
@@ -338,8 +338,8 @@ function closeCard() {
         <PopoverContent
           v-if="cardReference"
           :reference="cardReference"
-          side="right"
-          :align="draftAt ? 'center' : 'start'"
+          :side="coworkPhone ? 'bottom' : 'right'"
+          :align="draftAt || coworkPhone ? 'center' : 'start'"
           :side-offset="CARD_GAP"
           :collision-padding="8"
           :collision-boundary="coworkProfile ? canvasEl : undefined"

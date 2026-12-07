@@ -183,7 +183,12 @@ function onKeydown(event: KeyboardEvent) {
     start: element.selectionStart,
     end: element.selectionEnd
   }
-  if (event.code === 'Enter' || event.code === 'NumpadEnter') {
+  // A phone's on-screen keyboard sends Return with an empty `code`.
+  if (
+    event.code === 'Enter' ||
+    event.code === 'NumpadEnter' ||
+    (event.code === '' && event.key === 'Enter')
+  ) {
     if (event.altKey || event.metaKey || event.ctrlKey) return
     if (!event.shiftKey) {
       event.preventDefault()

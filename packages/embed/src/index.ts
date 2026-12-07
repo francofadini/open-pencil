@@ -13,6 +13,7 @@ export {
   EmbedRequestError,
   type EmbedHandlers,
   type EmbedListener,
+  type EmbedMessageEvent,
   type EmbedPeer,
   type EmbedPort
 } from './port'

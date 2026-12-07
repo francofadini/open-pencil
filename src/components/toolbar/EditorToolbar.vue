@@ -84,9 +84,10 @@ const toolbarUI = computed(() => ({
         :tool-labels="toolLabels"
         :tool-shortcuts="toolShortcuts"
         :ui="toolbarUI"
+        :tools-only="coworkProfile"
         @set-tool="toolbar.setTool"
       >
-        <template #end>
+        <template v-if="!coworkProfile" #end>
           <ToolbarAction
             v-for="action in actions"
             :key="action"

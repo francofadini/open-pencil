@@ -32,16 +32,26 @@ import type {
 } from '@/components/toolbar/types'
 import toolbarTheme from '@/theme/toolbar'
 
-const { tools, activeTool, flyoutSelections, toolIcons, toolLabels, toolShortcuts, ui } =
-  defineProps<{
-    tools: EditorToolDef[]
-    activeTool: Tool
-    flyoutSelections: ReadonlyMap<Tool, Tool>
-    toolIcons: ToolIconMap
-    toolLabels: ToolLabels
-    toolShortcuts: Readonly<Record<Tool, string>>
-    ui?: ToolbarUI
-  }>()
+const {
+  tools,
+  activeTool,
+  flyoutSelections,
+  toolIcons,
+  toolLabels,
+  toolShortcuts,
+  ui,
+  toolsOnly = false
+} = defineProps<{
+  tools: EditorToolDef[]
+  activeTool: Tool
+  flyoutSelections: ReadonlyMap<Tool, Tool>
+  toolIcons: ToolIconMap
+  toolLabels: ToolLabels
+  toolShortcuts: Readonly<Record<Tool, string>>
+  ui?: ToolbarUI
+  /** Only the tools, without the Edit and Arrange pages or the buttons that page to them. */
+  toolsOnly?: boolean
+}>()
 
 const toolbar = tv(toolbarTheme)
 const styles = toolbar()
@@ -86,7 +96,7 @@ const toolPageList = computed(() => {
 })
 
 const { mobileCategory, slideDirection, hasPrev, hasNext, goPrev, goNext } = useToolbarState(
-  () => toolPageList.value.length + 2
+  () => toolPageList.value.length + (toolsOnly ? 0 : 2)
 )
 const toolPage = computed(() =>
   mobileCategory.value < toolPageList.value.length ? mobileCategory.value : null
@@ -187,6 +197,7 @@ function navigationClass(disabled: boolean) {
     }"
   >
     <motion.button
+      v-if="!toolsOnly"
       ref="prevButton"
       data-test-id="mobile-toolbar-prev"
       :disabled="!hasPrev"
@@ -303,6 +314,7 @@ function navigationClass(disabled: boolean) {
     </ToolbarRoot>
 
     <motion.button
+      v-if="!toolsOnly"
       data-test-id="mobile-toolbar-next"
       :disabled="!hasNext"
       :data-disabled="!hasNext || undefined"

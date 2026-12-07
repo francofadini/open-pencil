@@ -324,7 +324,8 @@ const { pending: roomPending } = useRoomActions()
     <div class="relative flex min-w-0 flex-1">
       <EditorCanvas />
       <ActiveRoomOverlay />
-      <MobileHud />
+      <!-- cowork's phone app keeps undo, sharing, and the file to itself, as its side panel does. -->
+      <MobileHud v-if="!coworkProfile" />
       <EditorToolbar />
     </div>
     <MobileDrawer />

@@ -14,6 +14,8 @@ export interface AppRuntimeConfig {
   collaborationRelayURL: string | null
   /** A host's own trimmed editor, as cowork frames it (`?profile=cowork`, `src/app/cowork`). */
   profile: 'cowork' | null
+  /** The phone layout a host asks for when it shows the editor full screen on a phone (`?layout=phone`). */
+  layout: 'phone' | null
 }
 
 export function parseAppRuntimeConfig(search: string): AppRuntimeConfig {
@@ -27,7 +29,8 @@ export function parseAppRuntimeConfig(search: string): AppRuntimeConfig {
     showMinimap: !params.has('test') || params.has('minimap'),
     collaborationTransport: params.get('collabTransport') === 'test' ? 'test' : 'default',
     collaborationRelayURL: params.get('collabRelay'),
-    profile: params.get('profile') === 'cowork' ? 'cowork' : null
+    profile: params.get('profile') === 'cowork' ? 'cowork' : null,
+    layout: params.get('layout') === 'phone' ? 'phone' : null
   }
 }
 

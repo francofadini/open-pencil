@@ -102,7 +102,7 @@ const BUILD_MODES = {
   cowork: {
     pages: { main: EDITOR_PAGE, presenter: PRESENTER_PAGE },
     outDir: 'dist-cowork',
-    base: '/canvas-editor/',
+    base: process.env.COWORK_EDITOR_BASE ?? '/canvas-editor/',
     publicDir: true,
     sourcemaps: false,
     automation: false,

@@ -70,6 +70,34 @@ with `{ openpencil: 1, reply: id, result }` or `{ ..., error }`; events are
 | event `edited` | `{ edited: boolean, key?: string }` | That document has, or no longer has, unsaved edits. |
 | event `openBrandKit` | `{}` | The person clicked "Open the Brand Kit" in the Brand Kit tab. |
 
+### In cowork's phone app
+
+The phone app shows the editor full screen in a `react-native-webview`, from `editor/` served by
+the app at `http://127.0.0.1:<port>/canvas-editor/` (the build expects that prefix):
+
+```
+http://127.0.0.1:<port>/canvas-editor/?embedder=cowork-phone%3A%2F%2Fapp&profile=cowork&layout=phone&locale=es
+```
+
+- `layout=phone` (with `profile=cowork` only) keeps the phone layout, trimmed as the side panel
+  is: the canvas, a bottom toolbar with Move, Hand, Comment, and a bottom drawer with only Pages
+  and Layers. No undo/redo, share, file menu, presence, Properties, Code, AI chat, or Download.
+  Comment cards fit the screen's width and the height the on-screen keyboard leaves visible
+  (`visualViewport`). Without it the editor keeps cowork's desktop layout.
+- With `embedder=cowork-phone://app` and `window.ReactNativeWebView` present, there is no page
+  around the frame: the editor posts every message to the app as
+  `window.ReactNativeWebView.postMessage(JSON.stringify(message))` (read it in `onMessage` as
+  `JSON.parse(event.nativeEvent.data)`), and the app sends its own with
+  `injectJavaScript("window.coworkPhoneHost(" + JSON.stringify(message) + "); true;")` (a message
+  object or its JSON string). The messages are the ones above, `{ openpencil: 1, … }`.
+- Wait for the event `ready` before calling `window.coworkPhoneHost`: the global exists from then
+  on. Then `connect`, `appearance` (theme, `cssVars`, locale), `identity` (`{ name: "Vos" }`), and
+  `open`.
+- Files cross as `{ name, base64 }` instead of `File`, both ways: in `open`'s and
+  `publishLibrary`'s `params.file` from the app, and in the `save` request's `params.file` and
+  `export`'s `result.file` from the editor. Answer `save` with
+  `{ openpencil: 1, reply: <its id>, result: {} }` (or `error: "<reason>"`).
+
 An agent's calls leave the person's selection as it was, so what the assistant drew does not stay
 selected in the person's view. Agents' calls that name no document go, as upstream, to the document that agent session last
 worked on, and at first to the one in front, so a person who shows another design mid-turn does

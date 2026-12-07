@@ -8,6 +8,7 @@ import { computed, ref, watch } from 'vue'
 import { resolveEditorProfile } from '@open-pencil/core'
 import { useMessages } from '@open-pencil/vue/i18n'
 
+import { coworkProfile } from '@/app/cowork/profile'
 import { useEditorStore } from '@/app/editor/active-store'
 import { useMotionTransition } from '@/app/shell/motion/transitions'
 import ChatPanel from '@/components/chat/ChatPanel.vue'
@@ -48,6 +49,8 @@ const snap = computed({
 })
 
 function getDrawerTab(): DrawerTab {
+  // cowork's phone app keeps only the pages and layers here.
+  if (coworkProfile) return 'layers'
   if (store.state.activeRibbonTab === 'code') return 'code'
   if (store.state.activeRibbonTab === 'ai') return 'ai'
   return store.state.panelMode === 'design' ? 'design' : 'layers'
@@ -149,36 +152,40 @@ const drawerTransition = useMotionTransition({
             @click="toggleTab('layers')"
           >
             <icon-lucide-layers class="size-4" />
+            <span v-if="coworkProfile">{{ panels.layers }}</span>
           </TabsTrigger>
 
-          <TabsTrigger
-            data-test-id="mobile-ribbon-design"
-            value="design"
-            class="flex h-full cursor-pointer items-center justify-center gap-1.5 px-4 text-xs transition-colors outline-none select-none data-[state=active]:text-primary"
-            @click="toggleTab('design')"
-          >
-            <icon-lucide-sliders-horizontal class="size-4" />
-          </TabsTrigger>
+          <!-- cowork shows no properties, code, or AI chat: its assistant lives in the app. -->
+          <template v-if="!coworkProfile">
+            <TabsTrigger
+              data-test-id="mobile-ribbon-design"
+              value="design"
+              class="flex h-full cursor-pointer items-center justify-center gap-1.5 px-4 text-xs transition-colors outline-none select-none data-[state=active]:text-primary"
+              @click="toggleTab('design')"
+            >
+              <icon-lucide-sliders-horizontal class="size-4" />
+            </TabsTrigger>
 
-          <div class="flex-1" />
+            <div class="flex-1" />
 
-          <TabsTrigger
-            data-test-id="mobile-ribbon-code"
-            value="code"
-            class="flex h-full cursor-pointer items-center justify-center px-3 transition-colors outline-none select-none data-[state=active]:text-primary"
-            @click="toggleTab('code')"
-          >
-            <icon-lucide-code class="size-4" />
-          </TabsTrigger>
+            <TabsTrigger
+              data-test-id="mobile-ribbon-code"
+              value="code"
+              class="flex h-full cursor-pointer items-center justify-center px-3 transition-colors outline-none select-none data-[state=active]:text-primary"
+              @click="toggleTab('code')"
+            >
+              <icon-lucide-code class="size-4" />
+            </TabsTrigger>
 
-          <TabsTrigger
-            data-test-id="mobile-ribbon-ai"
-            value="ai"
-            class="flex h-full cursor-pointer items-center justify-center px-3 transition-colors outline-none select-none data-[state=active]:text-primary"
-            @click="toggleTab('ai')"
-          >
-            <icon-lucide-sparkles class="size-4" />
-          </TabsTrigger>
+            <TabsTrigger
+              data-test-id="mobile-ribbon-ai"
+              value="ai"
+              class="flex h-full cursor-pointer items-center justify-center px-3 transition-colors outline-none select-none data-[state=active]:text-primary"
+              @click="toggleTab('ai')"
+            >
+              <icon-lucide-sparkles class="size-4" />
+            </TabsTrigger>
+          </template>
         </TabsList>
       </nav>
 
@@ -195,25 +202,27 @@ const drawerTransition = useMotionTransition({
           </div>
         </TabsContent>
 
-        <TabsContent value="design" class="mt-0 h-full data-[state=inactive]:hidden">
-          <div data-test-id="mobile-drawer-design" class="flex h-full flex-col">
-            <!-- The Comment tool turns the properties into the comments list, as on desktop. -->
-            <CommentsPanel v-if="store.state.activeTool === 'COMMENT'" />
-            <DesignPanel v-else />
-          </div>
-        </TabsContent>
+        <template v-if="!coworkProfile">
+          <TabsContent value="design" class="mt-0 h-full data-[state=inactive]:hidden">
+            <div data-test-id="mobile-drawer-design" class="flex h-full flex-col">
+              <!-- The Comment tool turns the properties into the comments list, as on desktop. -->
+              <CommentsPanel v-if="store.state.activeTool === 'COMMENT'" />
+              <DesignPanel v-else />
+            </div>
+          </TabsContent>
 
-        <TabsContent value="code" class="mt-0 h-full data-[state=inactive]:hidden">
-          <div data-test-id="mobile-drawer-code" class="flex h-full flex-col">
-            <CodePanel :active="isOpen && getDrawerTab() === 'code'" />
-          </div>
-        </TabsContent>
+          <TabsContent value="code" class="mt-0 h-full data-[state=inactive]:hidden">
+            <div data-test-id="mobile-drawer-code" class="flex h-full flex-col">
+              <CodePanel :active="isOpen && getDrawerTab() === 'code'" />
+            </div>
+          </TabsContent>
 
-        <TabsContent value="ai" class="mt-0 h-full data-[state=inactive]:hidden">
-          <div data-test-id="mobile-drawer-ai" class="flex h-full flex-col">
-            <ChatPanel />
-          </div>
-        </TabsContent>
+          <TabsContent value="ai" class="mt-0 h-full data-[state=inactive]:hidden">
+            <div data-test-id="mobile-drawer-ai" class="flex h-full flex-col">
+              <ChatPanel />
+            </div>
+          </TabsContent>
+        </template>
       </div>
     </TabsRoot>
   </motion.div>

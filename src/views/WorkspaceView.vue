@@ -24,6 +24,7 @@ import { useJoinRoom } from '@/app/collab/join'
 import { bindDesktopRoomLinks } from '@/app/collab/room/links'
 import { COLLAB_KEY, useCollab } from '@/app/collab/use'
 import { coworkEmbedderIo } from '@/app/cowork/embedder'
+import { coworkPhoneFrame } from '@/app/cowork/phone-host'
 import { coworkProfile, startCoworkProfile } from '@/app/cowork/profile'
 import { openDemoDocument } from '@/app/demo/document'
 import { startEmbedderBridge } from '@/app/document/io/embedder'
@@ -308,10 +309,12 @@ onMounted(async () => {
       console.error('[Web link]', error)
     }
     const embedder = readEmbedderOrigin(window.location.search, { customSchemes: coworkProfile })
-    if (embedder && window.parent !== window && !unmounted) {
+    // cowork's phone app shows the editor full screen, with no page around it to post to.
+    const phoneFrame = embedder && coworkProfile ? coworkPhoneFrame(embedder, window) : null
+    if (embedder && (phoneFrame || window.parent !== window) && !unmounted) {
       stopEmbedderBridge = startEmbedderBridge(
         embedder,
-        window,
+        phoneFrame ?? window,
         coworkProfile
           ? coworkEmbedderIo()
           : { open: openFileInNewTab, isOpen: (store) => getTabForStore(store) !== undefined }

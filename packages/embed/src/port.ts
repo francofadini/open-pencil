@@ -18,10 +18,13 @@ const embedMessageSchema = v.union([
 
 type EmbedMessage = v.InferOutput<typeof embedMessageSchema>
 
-/** The window a side listens on: its own. */
+/** What a side reads of a message: what was posted, from which origin, and by whom. */
+export type EmbedMessageEvent = Pick<MessageEvent, 'data' | 'origin'> & { source: unknown }
+
+/** The window a side listens on: its own, or a stand-in that hears another kind of host. */
 export interface EmbedListener {
-  addEventListener(type: 'message', listener: (event: MessageEvent) => void): void
-  removeEventListener(type: 'message', listener: (event: MessageEvent) => void): void
+  addEventListener(type: 'message', listener: (event: EmbedMessageEvent) => void): void
+  removeEventListener(type: 'message', listener: (event: EmbedMessageEvent) => void): void
 }
 
 /** The window on the other side, which a side posts to and hears from. */
@@ -134,7 +137,7 @@ export function createEmbedPort<
     for (const subscriber of subscribers) subscriber(parsed.output as never)
   }
 
-  function onMessage(event: MessageEvent) {
+  function onMessage(event: EmbedMessageEvent) {
     if (event.origin !== origin || event.source !== peer) return
     const parsed = v.safeParse(embedMessageSchema, event.data)
     if (!parsed.success) return

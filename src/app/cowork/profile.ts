@@ -2,7 +2,7 @@
 // by cowork, with the assistant doing the drawing. The editor there keeps the canvas, pages and
 // layers, the Brand Kit, and the tools to look and comment; everything else is cowork's or gone.
 // Without the flag nothing here runs, and the editor is the same as upstream's.
-import { useElementSize } from '@vueuse/core'
+import { useElementSize, useEventListener } from '@vueuse/core'
 import { isEqual } from 'es-toolkit'
 import { computed, shallowRef, watch, type MaybeRefOrGetter } from 'vue'
 
@@ -17,6 +17,12 @@ import { activeTab } from '@/app/tabs'
 
 /** Whether the page framing the editor asked for cowork's trimmed editor. */
 export const coworkProfile = appRuntimeConfig.profile === 'cowork'
+
+/**
+ * Whether cowork's phone app shows the editor full screen (`&layout=phone`): the phone layout
+ * stays, trimmed as the side panel is, with only the tools and the pages and layers.
+ */
+export const coworkPhone = coworkProfile && appRuntimeConfig.layout === 'phone'
 
 /** The only tools cowork offers: moving, panning, and leaving comments for the assistant. */
 export const COWORK_TOOLS: ReadonlySet<Tool> = new Set<Tool>(['SELECT', 'HAND', 'COMMENT'])
@@ -82,13 +88,27 @@ export function coworkSidebarBounds(width: number): {
 }
 
 /**
+ * Keeps `--cowork-visible-height` on the root at the height the on-screen keyboard leaves
+ * visible, so comment cards on a phone stay above it.
+ */
+function trackVisibleHeight(): void {
+  const visible = window.visualViewport
+  if (!visible) return
+  const update = () =>
+    document.documentElement.style.setProperty('--cowork-visible-height', `${visible.height}px`)
+  update()
+  useEventListener(visible, 'resize', update)
+}
+
+/**
  * Shapes the editor for cowork: the desktop layout at any width, since cowork's panel can be
- * narrower than a phone, only cowork's tools in every document it shows, and around the design
+ * narrower than a phone (the phone app's full screen keeps the phone layout), only cowork's tools in every document it shows, and around the design
  * the neutral gray of cowork's theme, whatever page color the file keeps. Only the view changes:
  * the file keeps its page color.
  */
 export function startCoworkProfile(): void {
-  forceDesktopLayout()
+  if (coworkPhone) trackVisibleHeight()
+  else forceDesktopLayout()
   // cowork can name its language in the address, so the first screen is already in it.
   const locale = new URLSearchParams(window.location.search).get('locale')
   if (locale) applyCoworkLocale(locale)
