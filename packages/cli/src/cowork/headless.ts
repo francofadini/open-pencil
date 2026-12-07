@@ -7,6 +7,7 @@ import { createInterface } from 'node:readline'
 import { uniq } from 'es-toolkit'
 import * as v from 'valibot'
 
+import { getPageColor } from '@open-pencil/core/figma-api'
 import { exportBounds, headlessRenderNodes } from '@open-pencil/core/io/formats/raster'
 import { prepareGraphFonts } from '@open-pencil/core/text'
 import type { CommentThread, SceneGraph } from '@open-pencil/scene-graph'
@@ -162,7 +163,9 @@ async function render(graph: SceneGraph, pageId: string, width: number, output: 
   const bytes = await headlessRenderNodes(graph, page.id, ids, {
     scale,
     format: 'JPG',
-    quality: 85
+    quality: 85,
+    // A JPG has no transparency: the page's own colour fills between frames, as in the editor.
+    background: getPageColor(page)
   })
   if (!bytes) return { image: null, missingFonts }
   await writeFile(output, bytes)

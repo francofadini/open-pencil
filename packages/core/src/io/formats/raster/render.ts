@@ -21,6 +21,7 @@ import {
   createPatternSourceLookup,
   resolvedPatternSourceIds
 } from '@open-pencil/scene-graph/paints'
+import type { Color } from '@open-pencil/scene-graph/primitives'
 
 import type { SkiaRenderer } from '#core/canvas'
 import { absoluteRenderBounds } from '#core/geometry/render-bounds'
@@ -39,6 +40,8 @@ interface NodeRasterOptions {
   useAbsoluteBounds?: boolean
   /** Seconds into the layers' timelines: they are drawn as their keyframes have them then. */
   time?: number
+  /** Painted under the layers, such as the page's colour for a JPG; transparent without it. */
+  background?: Color
 }
 
 interface RenderOptions extends NodeRasterOptions {
@@ -332,7 +335,11 @@ function nodesRasterTarget(
     width: pixelW,
     height: pixelH,
     setup: (canvas) => {
-      canvas.clear(ck.TRANSPARENT)
+      const background =
+        options.background && toExtendedSRGB(options.background, graph.documentColorSpace)
+      canvas.clear(
+        background ? ck.Color4f(background.r, background.g, background.b, 1) : ck.TRANSPARENT
+      )
       canvas.scale(options.scale, options.scale)
       canvas.translate(-bounds.minX, -bounds.minY)
     },
