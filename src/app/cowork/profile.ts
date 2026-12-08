@@ -11,6 +11,7 @@ import { PAGE_DEFAULT_BACKGROUNDS } from '@open-pencil/core/constants'
 import { forceDesktopLayout } from '@open-pencil/vue/editor/viewport-kind'
 
 import { applyCoworkLocale } from '@/app/cowork/appearance'
+import { coworkVisibleArea } from '@/app/cowork/keyboard'
 import { appRuntimeConfig } from '@/app/runtime/config'
 import { resolvedAppTheme } from '@/app/shell/theme'
 import { activeTab } from '@/app/tabs'
@@ -88,16 +89,19 @@ export function coworkSidebarBounds(width: number): {
 }
 
 /**
- * Keeps `--cowork-visible-height` on the root at the height the on-screen keyboard leaves
- * visible, so comment cards on a phone stay above it.
+ * Keeps `--cowork-visible-height` on the root, and `coworkVisibleArea`, on the part of the page
+ * the on-screen keyboard leaves visible, so comment cards on a phone stay above it.
  */
 function trackVisibleHeight(): void {
   const visible = window.visualViewport
   if (!visible) return
-  const update = () =>
+  const update = () => {
     document.documentElement.style.setProperty('--cowork-visible-height', `${visible.height}px`)
+    coworkVisibleArea.value = { top: visible.offsetTop, bottom: visible.offsetTop + visible.height }
+  }
   update()
   useEventListener(visible, 'resize', update)
+  useEventListener(visible, 'scroll', update)
 }
 
 /**

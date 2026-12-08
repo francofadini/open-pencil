@@ -10,6 +10,7 @@ import { useMessages } from '@open-pencil/vue/i18n'
 
 import { commentPreview } from '@/app/comments/format'
 import { useComments } from '@/app/comments/use'
+import { coworkVisibleArea, panToFitCard } from '@/app/cowork/keyboard'
 import { coworkPhone, coworkProfile } from '@/app/cowork/profile'
 import { useActiveEditorStoreRef, useEditorStore } from '@/app/editor/active-store'
 import { isTabLeave } from '@/app/shell/tab-leave'
@@ -41,6 +42,8 @@ const { canvasEl, drawn = null } = defineProps<{
 
 /** Room between a card and its pin's bubble. */
 const CARD_GAP = 8
+/** Room a card keeps from the edges of what is visible. */
+const CARD_COLLISION_PADDING = 8
 
 const store = useEditorStore()
 const comments = useComments()
@@ -70,6 +73,7 @@ const { draftText, draftPicked } = comments
 
 const draftComposer = useTemplateRef<{ focus: () => void }>('draftComposer')
 const threadCard = useTemplateRef<{ focus: () => void }>('threadCard')
+const cardContent = useTemplateRef<{ $el: unknown }>('cardContent')
 
 // Picking another tool drops a comment that was never sent, as in Figma.
 watch(commenting, (on) => {
@@ -192,6 +196,8 @@ const cardAnchor = computed(() => activePin.value?.at ?? draftAt.value ?? null)
 const cardReference = computed(() => {
   const at = cardAnchor.value
   const canvas = canvasEl
+  // The on-screen keyboard coming or going places the card again.
+  void coworkVisibleArea.value
   if (!at || !canvas) return null
   const { left, top } = toScreen(at)
   return {
@@ -246,6 +252,28 @@ function onCardOpen(event: Event) {
 // The card stays open when a sent comment becomes its thread or another pin is picked.
 const cardKey = computed(() => (draftAt.value ? 'draft' : (activePin.value?.thread.id ?? null)))
 watch(cardKey, (key) => key && focusCard(), { flush: 'post' })
+
+/**
+ * On a phone the page never scrolls, so the on-screen keyboard covers whatever is low on it: when
+ * a card opens or the keyboard comes up, the design moves just enough for the pin and its card to
+ * fit in what stays visible, as a phone scrolls a form to the field being typed in.
+ */
+function keepCardVisible() {
+  const area = coworkVisibleArea.value
+  const pin = cardReference.value?.getBoundingClientRect()
+  const card = cardContent.value?.$el
+  if (!area || !pin || !(card instanceof HTMLElement) || !canvasEl) return
+  const canvas = canvasEl.getBoundingClientRect()
+  const visible = {
+    top: Math.max(area.top, canvas.top),
+    bottom: Math.min(area.bottom, canvas.bottom)
+  }
+  const dy = panToFitCard(pin, card.offsetHeight, CARD_GAP, visible, CARD_COLLISION_PADDING)
+  if (Math.abs(dy) >= 1) store.pan(0, dy)
+}
+if (coworkPhone) {
+  watch([cardKey, coworkVisibleArea], ([key]) => key && keepCardVisible(), { flush: 'post' })
+}
 
 /**
  * Leaving the tab does not close the card, by a shortcut or a click on the tab bar: the comments
@@ -341,9 +369,10 @@ function closeCard() {
           :side="coworkPhone ? 'bottom' : 'right'"
           :align="draftAt || coworkPhone ? 'center' : 'start'"
           :side-offset="CARD_GAP"
-          :collision-padding="8"
+          :collision-padding="CARD_COLLISION_PADDING"
           :collision-boundary="coworkProfile ? canvasEl : undefined"
           :class="draftAt ? draftCls.content : threadCls.content"
+          ref="cardContent"
           data-canvas-obstacle
           @open-auto-focus="onCardOpen"
           @interact-outside="keepThroughTabLeave"

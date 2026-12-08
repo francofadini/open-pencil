@@ -78,13 +78,13 @@ export default {
       true: { unreadDot: 'static size-1.5 shrink-0 self-center ring-0' }
     },
     /**
-     * A phone's full screen (cowork's phone app): cards no wider than the screen and no taller
-     * than what the on-screen keyboard leaves visible (`--cowork-visible-height`), with text a
-     * finger can read.
+     * A phone's full screen (cowork's phone app): cards no wider than the screen and, with their
+     * pin, no taller than what the on-screen keyboard leaves visible (`--cowork-visible-height`),
+     * with text a finger can read.
      */
     phone: {
       true: {
-        card: 'max-h-[min(28rem,calc(var(--cowork-visible-height,100svh)-1rem))] w-[min(20rem,calc(100vw-1rem))]',
+        card: 'max-h-[min(28rem,calc(var(--cowork-visible-height,100svh)-3.5rem))] w-[min(20rem,calc(100vw-1rem))]',
         draftCard: 'w-[min(20rem,calc(100vw-1rem))]',
         messageText: 'text-sm',
         composerInput: 'text-sm leading-6'
