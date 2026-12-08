@@ -256,6 +256,16 @@ export function useCanvasInput(
     hoverLayers
   }
 
+  /**
+   * A press focuses the canvas, unless it edits text or places a comment: the Comment tool's card
+   * takes focus, and a touch's mousedown comes after that card opened (WebKit on iOS), so focusing
+   * the canvas then would close it.
+   */
+  function focusOnPress() {
+    if (editor.state.editingTextId || editor.state.activeTool === 'COMMENT') return
+    canvasRef.value?.focus()
+  }
+
   function onMouseDown(e: MouseEvent) {
     onActivate?.()
     if (!isEnabled()) return
@@ -271,7 +281,7 @@ export function useCanvasInput(
     editor.setMeasurementMode('off')
     const openValueEdit = valueEdit.edit.value
     if (openValueEdit) valueEdit.commit(openValueEdit.value)
-    if (!editor.state.editingTextId) canvasRef.value?.focus()
+    focusOnPress()
     editor.setHoveredNode(null)
     const { sx, sy, cx, cy } = getCoords(e)
     // Guides belong to the document, so a read-only one neither moves nor gains them. A press
