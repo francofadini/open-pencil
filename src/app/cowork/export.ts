@@ -60,17 +60,18 @@ function exportName(store: EditorStore, target: ExportTarget): string {
 }
 
 /**
- * Downloads what the person looks at in `format` with the editor's own exporters: pictures at
- * twice their size; false, with nothing downloaded, when there is nothing to draw. It is a plain download, not a save dialog, which a framed editor cannot open.
+ * What the person looks at as a `format` file, made with the editor's own exporters: pictures at
+ * twice their size; null when there is nothing to draw. The Download menu and the phone app's
+ * share button (`exportAs`) both take it from here.
  */
-export async function exportCurrentPage(
+export async function coworkExportFile(
   store: EditorStore,
   format: CoworkExportFormat
-): Promise<boolean> {
+): Promise<File | null> {
   const renderer = store.renderer
   if (!renderer) throw new Error('The canvas has not drawn yet')
   const target = coworkExportTarget(store, format)
-  if (!coworkExportHasContent(store.graph, target)) return false
+  if (!coworkExportHasContent(store.graph, target)) return null
   const raster = format === 'png' || format === 'jpg'
   const result = await io.exportContent(
     format,
@@ -78,10 +79,23 @@ export async function exportCurrentPage(
     raster ? { scale: PICTURE_SCALE } : undefined,
     { canvasKit: renderer.ck, renderer }
   )
-  downloadBlob(
-    getExportBytes(result.data),
+  return new File(
+    [getExportBytes(result.data).slice()],
     `${exportName(store, target)}.${result.extension}`,
-    result.mimeType
+    { type: result.mimeType }
   )
+}
+
+/**
+ * Downloads what the person looks at in `format`; false, with nothing downloaded, when there is
+ * nothing to draw. It is a plain download, not a save dialog, which a framed editor cannot open.
+ */
+export async function exportCurrentPage(
+  store: EditorStore,
+  format: CoworkExportFormat
+): Promise<boolean> {
+  const file = await coworkExportFile(store, format)
+  if (!file) return false
+  downloadBlob(file, file.name, file.type)
   return true
 }

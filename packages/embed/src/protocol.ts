@@ -15,6 +15,9 @@ const keySchema = v.optional(v.string())
 /** The error `open` answers when the page sends an empty file for a key the frame does not have. */
 export const DOCUMENT_NOT_OPEN = 'not-open'
 
+/** The error `exportAs` answers when what it would take, the selection or the page, is empty. */
+export const NOTHING_TO_EXPORT = 'nothing-to-export'
+
 /** A request's arguments and the answer it expects. */
 export type MethodSpec = {
   params: v.GenericSchema<unknown, object>
@@ -42,6 +45,16 @@ export const frameMethods = {
   },
   /** The open document as a `.fig` file, which the frame then counts as saved, as a download. */
   export: { params: noParamsSchema, result: v.object({ file: fileSchema }) },
+  /**
+   * What the person looks at as a picture or a document, as the cowork profile's Download menu
+   * makes it: the selection, else the page (a presentation's slide on screen), PNG and JPG at
+   * twice their size, and a presentation's PDF with every slide. Refused with `NOTHING_TO_EXPORT`
+   * when that is empty.
+   */
+  exportAs: {
+    params: v.object({ format: v.picklist(['png', 'jpg', 'pdf', 'svg']) }),
+    result: v.object({ file: fileSchema })
+  },
   /**
    * Starts an empty document of `kind`, named `name`, which the page keeps as `open` with `save`
    * does: the frame asks the page's `save` for its first file at once.

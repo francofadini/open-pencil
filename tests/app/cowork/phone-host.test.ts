@@ -114,4 +114,34 @@ describe("cowork's phone host", () => {
     expect(await saved).toEqual({})
     connection.close()
   })
+
+  test('the app asks for a picture and gets its bytes; a format the menu lacks is refused', async () => {
+    const page = phonePage()
+    const frame = coworkPhoneFrame(COWORK_PHONE_EMBEDDER, page.scope)
+    if (!frame) throw new Error('no frame')
+    const connection = serveEmbedder({
+      origin: COWORK_PHONE_EMBEDDER,
+      listener: frame,
+      page: frame.parent,
+      handlers: {
+        exportAs: ({ format }) => ({ file: new File([BYTES], `Flyer.${format}`) })
+      }
+    })
+    expect(await page.next()).toEqual({ openpencil: 1, event: 'ready', data: {} })
+
+    page.send({ openpencil: 1, id: 'e1', method: 'exportAs', params: { format: 'png' } })
+    expect(await page.next()).toEqual({
+      openpencil: 1,
+      reply: 'e1',
+      result: { file: { name: 'Flyer.png', base64: 'AAEC+v+AQA==' } }
+    })
+
+    page.send({ openpencil: 1, id: 'e2', method: 'exportAs', params: { format: 'gif' } })
+    expect(await page.next()).toMatchObject({
+      openpencil: 1,
+      reply: 'e2',
+      error: expect.any(String)
+    })
+    connection.close()
+  })
 })

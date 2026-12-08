@@ -30,7 +30,7 @@ export interface EmbeddedDocument {
 /** Requests a host answers beyond opening and exporting, such as the cowork profile's. */
 export type EmbedderExtras = Pick<
   EmbedHandlers<FrameMethods>,
-  'automation' | 'publishLibrary' | 'appearance' | 'identity'
+  'automation' | 'publishLibrary' | 'appearance' | 'identity' | 'exportAs'
 >
 
 export interface EmbedderIo<Document extends EmbeddedDocument> {

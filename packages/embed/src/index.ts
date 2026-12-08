@@ -1,6 +1,7 @@
 export {
   DOCUMENT_NOT_OPEN,
   EMBED_PROTOCOL_VERSION,
+  NOTHING_TO_EXPORT,
   frameEvents,
   frameMethods,
   pageMethods,

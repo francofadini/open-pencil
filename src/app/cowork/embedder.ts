@@ -1,8 +1,10 @@
 import { createDocumentGraph } from '@open-pencil/core'
+import { NOTHING_TO_EXPORT } from '@open-pencil/embed'
 
 import { connectAutomation } from '@/app/automation/bridge/server'
 import { applyCoworkAppearance } from '@/app/cowork/appearance'
 import { enableBrandKit, onBrandKitFileAsked, publishBrandKit } from '@/app/cowork/brand-kit'
+import { coworkExportFile } from '@/app/cowork/export'
 import { coworkPersonName } from '@/app/cowork/identity'
 import { localizedPageName } from '@/app/cowork/pages'
 import { fitPageToViewport } from '@/app/document/io/browser'
@@ -90,6 +92,11 @@ export function coworkEmbedderIo(): EmbedderIo<EditorStore> {
       identity({ name }) {
         coworkPersonName.value = name
         return {}
+      },
+      async exportAs({ format }) {
+        const file = await coworkExportFile(getActiveStore(), format)
+        if (!file) throw new Error(NOTHING_TO_EXPORT)
+        return { file }
       }
     },
     onOpenBrandKit: onBrandKitFileAsked
