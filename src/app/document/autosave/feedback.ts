@@ -3,6 +3,7 @@ import { onScopeDispose, watch } from 'vue'
 import { errorMessage } from '@open-pencil/std/errors'
 
 import { saveDocument } from '@/app/cloud/integration'
+import { coworkPhone } from '@/app/cowork/profile'
 import {
   claimFailureNotice,
   clearSaveFailure,
@@ -64,8 +65,12 @@ function reportAutosaves({ id, store }: Tab): () => void {
   }
 }
 
-/** Reports the failed automatic saves of each open document, for as long as the app runs. */
+/**
+ * Reports the failed automatic saves of each open document, for as long as the app runs. cowork's
+ * phone app tells the person itself when it refuses a save, so the editor shows nothing there.
+ */
 export function useAutosaveFeedback(): void {
+  if (coworkPhone) return
   const reported = new Map<EditorStore, () => void>()
   watch(
     allTabs,
