@@ -6,7 +6,7 @@ import { textFontFace } from '#core/text/requirements/collect'
 const fontDigestCache = new Map<string, Uint8Array>()
 
 async function computeFontDigest(data: ArrayBuffer): Promise<Uint8Array> {
-  if (typeof crypto !== 'undefined') {
+  if (typeof crypto !== 'undefined' && typeof crypto.subtle !== 'undefined') {
     const hash = await crypto.subtle.digest('SHA-1', data)
     return new Uint8Array(hash)
   }

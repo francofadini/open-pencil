@@ -29,6 +29,29 @@ test('font digests cover a font added while they load', async () => {
   expect([...(await settling).keys()].toSorted()).toEqual(['Inter|Bold', 'Inter|Regular'])
 })
 
+// In non-secure HTTP contexts `crypto` exists while `crypto.subtle` is undefined; exporting a
+// document with loaded fonts must still succeed using the zero-digest fallback.
+test('font digests fall back cleanly when crypto.subtle is unavailable', async () => {
+  const inter = expectDefined(
+    await fontManager.fetchBundledFont('/InterVariable.ttf'),
+    'bundled Inter font'
+  )
+  await fontManager.markLoaded('InterNoSubtle', 'Regular', inter)
+  const graph = new SceneGraph()
+  const pageId = graph.getPages()[0].id
+  graph.createNode('TEXT', pageId, { text: 'Hello', fontFamily: 'InterNoSubtle', fontWeight: 400 })
+
+  const descriptor = Object.getOwnPropertyDescriptor(crypto, 'subtle')
+  Object.defineProperty(crypto, 'subtle', { value: undefined, configurable: true })
+  try {
+    const digests = await settleFontDigestMap(graph)
+    expect(digests.get('InterNoSubtle|Regular')).toEqual(new Uint8Array(20))
+  } finally {
+    if (descriptor) Object.defineProperty(crypto, 'subtle', descriptor)
+    else delete (crypto as { subtle?: unknown }).subtle
+  }
+})
+
 // With nothing left to read from an archive, a save writes from the document itself, so
 // nothing it writes onto a record may reach the layers it was written from.
 test('saving a document leaves every layer as it was', async () => {
