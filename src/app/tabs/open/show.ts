@@ -1,10 +1,10 @@
 import { createEventHook } from '@vueuse/core'
+import { onScopeDispose } from 'vue'
 
 import type { SceneGraph } from '@open-pencil/scene-graph'
 import { errorMessage, isAbortError } from '@open-pencil/std/errors'
 import { nextShownFrame } from '@open-pencil/vue/shared/frame'
 
-import { fitPageToViewport } from '@/app/document/io/browser'
 import { applyImportedDocument } from '@/app/document/io/imported-document'
 import type { EditorPreparationHandle as DocumentLoadSession } from '@/app/editor/preparation/types'
 import type { EditorStore } from '@/app/editor/session'
@@ -148,25 +148,106 @@ const documentShown = createEventHook<EditorStore>()
  * person does.
  */
 export const onTabDocumentShown = documentShown.on
+function awaitWithAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise<T | undefined> {
+  if (signal.aborted) return Promise.resolve(undefined)
+  return new Promise<T | undefined>((resolve, reject) => {
+    const onAbort = () => resolve(undefined)
+    signal.addEventListener('abort', onAbort, { once: true })
+    void promise
+      .then((value) => {
+        signal.removeEventListener('abort', onAbort)
+        resolve(value)
+        return undefined
+      })
+      .catch((error: unknown) => {
+        signal.removeEventListener('abort', onAbort)
+        if (signal.aborted) resolve(undefined)
+        else reject(error)
+      })
+  })
+}
+
+function waitForVisibleViewport(signal: AbortSignal, isCancelled: () => boolean): Promise<boolean> {
+  if (signal.aborted || isCancelled()) return Promise.resolve(false)
+  if (!isViewportHidden()) return Promise.resolve(true)
+  const win = globalThis.window
+  if (!win) return Promise.resolve(true)
+
+  const doc = globalThis.document
+  const hasWindowListeners = typeof win.addEventListener === 'function'
+  const hasDocListeners = typeof doc?.addEventListener === 'function'
+  if (!hasWindowListeners && !hasDocListeners) return Promise.resolve(false)
+
+  return new Promise((resolve) => {
+    const finish = (visible: boolean) => {
+      if (hasWindowListeners) win.removeEventListener('resize', check)
+      if (hasDocListeners) doc.removeEventListener('visibilitychange', check)
+      signal.removeEventListener('abort', onAbort)
+      resolve(visible)
+    }
+
+    const onAbort = () => finish(false)
+    const check = () => {
+      if (signal.aborted || isCancelled()) {
+        finish(false)
+        return
+      }
+      if (!isViewportHidden()) finish(true)
+    }
+
+    signal.addEventListener('abort', onAbort, { once: true })
+    if (hasWindowListeners) win.addEventListener('resize', check)
+    if (hasDocListeners) doc.addEventListener('visibilitychange', check)
+    check()
+  })
+}
+
 /**
- * Puts an imported graph into a tab's store and shows it where it was left, or its first page
- * fitted; `prepare` runs once the document is in, before the page is shown.
+ * Waits until the canvas is ready and the viewport is actually visible (non-zero size and not
+ * hidden), then places the view on the next shown frame unless the tab was closed or replaced.
  */
 function scheduleDeferredViewPlacement(
   store: EditorStore,
   remembered: ReturnType<typeof rememberedDocumentView>
 ): void {
-  void store.canvasReady.then(() => {
-    if (remembered) {
-      return nextShownFrame()
-        .then(() => {
-          store.centerOn(remembered.center.x, remembered.center.y, remembered.zoom)
-          return undefined
-        })
-        .catch(() => undefined)
-    }
-    return fitPageToViewport(store).catch(() => undefined)
+  if (getTabForStore(store) === undefined) return
+  const controller = new AbortController()
+  const registered = store.runInScope(() => {
+    onScopeDispose(() => controller.abort())
+    return true
   })
+  if (!registered) return
+
+  const { off: stopReplaced } = onTabDocumentReplaced((replaced) => {
+    if (replaced === store) controller.abort()
+  })
+
+  const isClosed = () => getTabForStore(store) === undefined
+  const run = async () => {
+    try {
+      await awaitWithAbort(store.canvasReady, controller.signal)
+      while (!controller.signal.aborted && !isClosed()) {
+        const visible = await waitForVisibleViewport(controller.signal, isClosed)
+        if (!visible || controller.signal.aborted || isClosed()) return
+        await nextShownFrame({ signal: controller.signal })
+        if (controller.signal.aborted || isClosed()) return
+        if (isViewportHidden()) continue
+        if (remembered) {
+          store.centerOn(remembered.center.x, remembered.center.y, remembered.zoom)
+        } else {
+          store.zoomToFit()
+        }
+        return
+      }
+    } catch (error) {
+      if (!controller.signal.aborted && !isAbortError(error)) {
+        console.warn('[Tabs] Deferred viewport placement failed', error)
+      }
+    } finally {
+      stopReplaced()
+    }
+  }
+  void run()
 }
 
 async function placePageView(

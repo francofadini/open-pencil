@@ -50,7 +50,11 @@ export interface EmbedderIo<Document extends EmbeddedDocument> {
   /** Brings the document's tab to the front; without it, a key opened again opens anew. */
   show?: (document: Document) => void
   /** An empty document of `kind` called `name`, in a tab of its own; without it, `create` is refused. */
-  create?: (kind: DocumentKind, name: string) => Promise<Document>
+  create?: (
+    kind: DocumentKind,
+    name: string,
+    options?: EmbedderOpenOptions<Document>
+  ) => Promise<Document>
   /** Closes the document's tab, discarding what is unsaved; without it, `close` is refused. */
   close?: (document: Document) => Promise<void>
   extras?: EmbedderExtras
@@ -152,6 +156,15 @@ export function startEmbedderBridge<Document extends EmbeddedDocument>(
     if (latest === doc) latest = null
   }
 
+  function isClosingKey(key: string | undefined): boolean {
+    return stopped || (key !== undefined && closingWhileOpening.has(key))
+  }
+
+  async function discardAndClose(key: string | undefined, doc: Document): Promise<void> {
+    discardTracked(key, doc)
+    if (io.close && io.isOpen(doc)) await io.close(doc)
+  }
+
   function startKeyedOpen(key: string | undefined): ((document: Document | null) => void) | null {
     if (key === undefined) return null
     let finish: ((document: Document | null) => void) | null = null
@@ -160,8 +173,10 @@ export function startEmbedderBridge<Document extends EmbeddedDocument>(
     })
     opening.set(key, inFlight)
     return (result) => {
-      opening.delete(key)
-      closingWhileOpening.delete(key)
+      if (opening.get(key) === inFlight) {
+        opening.delete(key)
+        closingWhileOpening.delete(key)
+      }
       finish?.(result)
     }
   }
@@ -172,7 +187,12 @@ export function startEmbedderBridge<Document extends EmbeddedDocument>(
     page: frame.parent,
     handlers: {
       async open({ file, save, key }) {
-        if (key !== undefined && (await showExistingKeyed(key, save))) return {}
+        if (key !== undefined && io.show) {
+          for (;;) {
+            if (await showExistingKeyed(key, save)) return {}
+            if (!opening.has(key)) break
+          }
+        }
         // An empty file stands for a document the page thinks is open; reading it would show a
         // broken design, so the page is told to send the file itself.
         if (key !== undefined && file.size === 0) throw new Error(DOCUMENT_NOT_OPEN)
@@ -186,7 +206,7 @@ export function startEmbedderBridge<Document extends EmbeddedDocument>(
           const opened = await io.open(file, {
             onDocumentReady: (doc) => {
               readyDoc = doc
-              if (stopped || (key !== undefined && closingWhileOpening.has(key))) return
+              if (isClosingKey(key)) return
               if (!tracked) {
                 tracked = true
                 track(key, doc, save)
@@ -195,8 +215,7 @@ export function startEmbedderBridge<Document extends EmbeddedDocument>(
           })
           if (stopped) return {}
           if (key !== undefined && closingWhileOpening.has(key)) {
-            discardTracked(key, opened)
-            if (io.close && io.isOpen(opened)) await io.close(opened)
+            await discardAndClose(key, opened)
             return {}
           }
           if (!tracked || opened !== readyDoc) track(key, opened, save)
@@ -211,13 +230,52 @@ export function startEmbedderBridge<Document extends EmbeddedDocument>(
       },
       async create({ kind, name, key }) {
         if (!io.create) throw new Error('create is not available')
-        if (key !== undefined && (await showExistingKeyed(key, true))) return {}
-        const created = await io.create(kind, name)
-        if (stopped) return {}
-        track(key, created, true)
-        // The page gets the new document's first file now, not after its first edit.
-        if (!(await created.saveFigFile())) throw new Error(`"${name}" could not be saved`)
-        return {}
+        if (key !== undefined && io.show) {
+          for (;;) {
+            if (await showExistingKeyed(key, true)) return {}
+            if (!opening.has(key)) break
+          }
+        }
+
+        const finishOpening = startKeyedOpen(key)
+        let readyDoc: Document | null = null
+        let createdDoc: Document | null = null
+        let tracked = false
+        let outcome: Document | null = null
+
+        try {
+          const created = await io.create(kind, name, {
+            onDocumentReady: (doc) => {
+              readyDoc = doc
+              if (isClosingKey(key) || tracked) return
+              tracked = true
+              track(key, doc, true)
+            }
+          })
+          createdDoc = created
+          if (isClosingKey(key)) {
+            await discardAndClose(key, created)
+            return {}
+          }
+          if (!tracked || created !== readyDoc) track(key, created, true)
+          // The page gets the new document's first file now, not after its first edit.
+          const saved = await created.saveFigFile()
+          if (isClosingKey(key)) {
+            await discardAndClose(key, created)
+            return {}
+          }
+          if (!saved) throw new Error(`"${name}" could not be saved`)
+          outcome = created
+          return {}
+        } catch (error) {
+          const docToDiscard = createdDoc ?? readyDoc
+          if (docToDiscard !== null) {
+            await discardAndClose(key, docToDiscard).catch(() => undefined)
+          }
+          throw error
+        } finally {
+          finishOpening?.(outcome)
+        }
       },
       async close({ key }) {
         if (!io.close) throw new Error('close is not available')

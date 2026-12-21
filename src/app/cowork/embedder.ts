@@ -63,7 +63,7 @@ export function coworkEmbedderIo(): EmbedderIo<EditorStore> {
       const tab = getTabForStore(store)
       if (tab) switchTab(tab.id)
     },
-    async create(kind, name) {
+    async create(kind, name, options) {
       // A new document's page is the gray Figma starts a design on, whichever theme cowork shows.
       const graph = createDocumentGraph(kind, 'light')
       // Its first page is named in the screen's language, as the editor names pages it adds.
@@ -71,6 +71,7 @@ export function coworkEmbedderIo(): EmbedderIo<EditorStore> {
       if (page) graph.updateNode(page.id, { name: localizedPageName(1) })
       const { store } = createTab(undefined, graph)
       store.renameDocument(name)
+      options?.onDocumentReady?.(store)
       // A deck opens on its first slide, fitted once its canvas has a size.
       if (store.state.focusedSlideId !== null) {
         void store.canvasReady.then(() => fitPageToViewport(store))
