@@ -542,4 +542,52 @@ describe('openFileInNewTab deduplication', () => {
     expect(tabCount()).toBe(initialCount + 1)
     expect(figModule.readFigFile).toHaveBeenCalledTimes(2)
   })
+
+  test('completes immediately in a hidden/0x0 viewport with skipPresentationWhenHidden and runs onDocumentReady first', async () => {
+    Object.assign(window, { innerWidth: 0, innerHeight: 0 })
+    const events: string[] = []
+    const store = await openFileInNewTab(new File(['fig'], 'hidden.fig'), {
+      skipPresentationWhenHidden: true,
+      onDocumentReady: (readyStore) => {
+        events.push(`ready:${readyStore.state.documentName}`)
+      }
+    })
+
+    expect(events).toEqual(['ready:hidden'])
+    expect(store.state.documentName).toBe('hidden')
+    expect(store.state.preparation).toBeNull()
+  })
+
+  test('resolves without hanging when viewport shrinks to 0x0 mid-open', async () => {
+    const resizeListeners: Array<() => void> = []
+    Object.assign(window, {
+      innerWidth: 800,
+      innerHeight: 600,
+      addEventListener: (type: string, listener: () => void) => {
+        if (type === 'resize') resizeListeners.push(listener)
+      },
+      removeEventListener: (type: string, listener: () => void) => {
+        if (type !== 'resize') return
+        const index = resizeListeners.indexOf(listener)
+        if (index !== -1) resizeListeners.splice(index, 1)
+      }
+    })
+
+    const ready = Promise.withResolvers<undefined>()
+    const opening = openFileInNewTab(new File(['fig'], 'mid-hide.fig'), {
+      skipPresentationWhenHidden: true,
+      onDocumentReady: () => ready.resolve(undefined)
+    })
+
+    await ready.promise
+    await Promise.resolve()
+    // Shrink the viewport to 0x0 while presentation would otherwise wait forever.
+    Object.assign(window, { innerWidth: 0, innerHeight: 0 })
+    for (const listener of resizeListeners.slice()) listener()
+
+    const store = await opening
+    expect(store.state.documentName).toBe('mid-hide')
+    expect(store.state.preparation).toBeNull()
+    expect(resizeListeners).toHaveLength(0)
+  })
 })

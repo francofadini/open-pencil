@@ -19,7 +19,7 @@ import {
   requireScope,
   type MCPAccess
 } from '#mcp/auth'
-import { createBrowserRPCBridge } from '#mcp/browser-rpc'
+import { COWORK_APP_NOT_CONNECTED_MESSAGE, createBrowserRPCBridge } from '#mcp/browser-rpc'
 import { MCP_CORS_HEADERS, MCP_CORS_METHODS, MCP_EXPOSED_HEADERS } from '#mcp/http-options'
 import type { RPCJSONObject } from '#mcp/json'
 import { registerFileRoutes } from '#mcp/server/files'
@@ -329,7 +329,8 @@ async function buildServerContext(options: ServerOptions) {
     access,
     scope: toolPolicy.scope,
     onConnectionChange: mcpSessions.notifyToolsChanged,
-    appWaitTimeoutMs: options.appWaitTimeoutMs
+    appWaitTimeoutMs: options.appWaitTimeoutMs,
+    appNotConnectedMessage: options.host === 'cowork' ? COWORK_APP_NOT_CONNECTED_MESSAGE : undefined
   })
   // The bridge keeps every call into the app within the scope, however it arrived.
   const sendToBrowser = browserRPC.sendRPC

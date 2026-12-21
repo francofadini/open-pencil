@@ -145,6 +145,7 @@ OPENPENCIL_MCP_APP_TOKEN=<app token> \
 OPENPENCIL_MCP_SOCKET=<state dir>/mcp.sock \
 OPENPENCIL_MCP_DISCOVERY_PATH=<state dir>/mcp.json \
 OPENPENCIL_MCP_ROOT=<an empty dir> \
+OPENPENCIL_MCP_HOST=cowork \
 OPENPENCIL_MCP_EXIT_ON_STDIN_CLOSE=1 \
 OPENPENCIL_MCP_DISABLED_TOOLS=open_document,create_document,close_document,list_recent_documents,eval \
 node bridge/openpencil-mcp-http.mjs
@@ -167,6 +168,7 @@ It listens on `127.0.0.1:$PORT` only:
 | `OPENPENCIL_MCP_SOCKET` | Unix socket path. Set it, or it takes the desktop app's default. |
 | `OPENPENCIL_MCP_DISCOVERY_PATH` | Where `mcp.json` is written. Set it, or it takes the desktop app's default and its agents land in cowork's editor. |
 | `OPENPENCIL_MCP_ROOT` | The only folder file tools may touch. |
+| `OPENPENCIL_MCP_HOST` | `cowork`: tailors disconnect errors so agents reopen Canvas with `panel_open_file` instead of stopping for the desktop app. |
 | `OPENPENCIL_MCP_EXIT_ON_STDIN_CLOSE` | `1`: exit when stdin closes (keep a pipe open from the parent). |
 | `OPENPENCIL_MCP_DISABLED_TOOLS` | Comma-separated tool names to leave out. |
 | `OPENPENCIL_MCP_APP_TIMEOUT_MS`, `OPENPENCIL_MCP_SESSION_IDLE_TIMEOUT_MS`, `OPENPENCIL_MCP_SCOPE`, `OPENPENCIL_MCP_CORS_ORIGIN`, `OPENPENCIL_MCP_TOKENLESS_CLIENTS`, `OPENPENCIL_MCP_EVAL` | As upstream (`--help`). |

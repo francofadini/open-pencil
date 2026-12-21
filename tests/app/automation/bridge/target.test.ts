@@ -3,7 +3,20 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 
 import { makeFigmaFromStore } from '@/app/automation/bridge/figma-factory'
 import { createAutomationCommandHandlers } from '@/app/automation/bridge/handlers'
-import { createHomeTab, createTab, getActiveStore, getActiveTabId } from '@/app/tabs'
+import {
+  forgetSessionDocument,
+  rememberSessionDocument,
+  selectedTabNotDocumentError,
+  withSessionDocument
+} from '@/app/automation/bridge/target'
+import {
+  closeTab,
+  createHomeTab,
+  createTab,
+  getActiveStore,
+  getActiveTabId,
+  getTabsSnapshot
+} from '@/app/tabs'
 
 const { handleRequest } = createAutomationCommandHandlers(makeFigmaFromStore)
 
@@ -97,5 +110,35 @@ describe('automation while the selected tab is Home', () => {
     }
 
     expect(response.target?.documentId).toBe(getActiveTabId())
+  })
+
+  test('uses cowork-specific guidance when no design is open or the session design closed', async () => {
+    const home = createHomeTab()
+    for (const tab of getTabsSnapshot()) {
+      if (tab.kind === 'document') await closeTab(tab.id, 'discard')
+    }
+
+    expect(selectedTabNotDocumentError(home, { cowork: true }).message).toBe(
+      "No design is open in Canvas. Call panel_open_file with the design's path (e.g. .canvas/Design Name.fig) to open it, then call list_documents."
+    )
+    expect(selectedTabNotDocumentError(home, { cowork: false }).message).toContain(
+      'Create one with create_document'
+    )
+
+    const doc = createTab()
+    doc.store.renameDocument('Boceto')
+    rememberSessionDocument('cowork-session', { documentId: doc.id, documentName: 'Boceto' })
+    await closeTab(doc.id, 'discard')
+
+    try {
+      expect(() => withSessionDocument('cowork-session', {}, { cowork: true })).toThrow(
+        'The design "Boceto" was closed. Call panel_open_file with its path to reopen it, or pass document_id from list_documents to work on another open design.'
+      )
+      expect(() => withSessionDocument('cowork-session', {}, { cowork: false })).toThrow(
+        'The document this session worked on, "Boceto", is closed.'
+      )
+    } finally {
+      forgetSessionDocument('cowork-session')
+    }
   })
 })

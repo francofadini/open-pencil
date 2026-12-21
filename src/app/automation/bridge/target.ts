@@ -1,6 +1,7 @@
 import type { AutomationDocumentSummary } from '@open-pencil/core/tools'
 import { isRecord, type UnknownRecord } from '@open-pencil/std/records'
 
+import { coworkProfile } from '@/app/cowork/profile'
 import { embedKeyOf } from '@/app/document/io/embed-keys'
 import type { EditorStore } from '@/app/editor/active-store'
 import { getTabById, getTabForStore, getTabsSnapshot, type Tab } from '@/app/tabs'
@@ -75,10 +76,18 @@ const NON_DOCUMENT_TAB_NAMES: Partial<Record<Tab['kind'], string>> = {
 }
 
 /** Why a call that names no document has none to work on, and what to call instead. */
-function selectedTabNotDocumentError(selected: Tab | undefined): Error {
+export function selectedTabNotDocumentError(
+  selected: Tab | undefined,
+  { cowork = coworkProfile }: { cowork?: boolean } = {}
+): Error {
+  const open = documentTabs().map((tab) => `${tab.id} ("${tab.store.state.documentName}")`)
+  if (cowork && open.length === 0) {
+    return new Error(
+      "No design is open in Canvas. Call panel_open_file with the design's path (e.g. .canvas/Design Name.fig) to open it, then call list_documents."
+    )
+  }
   const shown = selected && NON_DOCUMENT_TAB_NAMES[selected.kind]
   const reason = shown ? `The selected tab is ${shown}, not a document` : 'No document is open'
-  const open = documentTabs().map((tab) => `${tab.id} ("${tab.store.state.documentName}")`)
   const next =
     open.length > 0
       ? `Pass document_id to work on an open document: ${open.join(', ')}.`
@@ -155,12 +164,19 @@ const sessionDocuments = new Map<string, { id: string; name: string }>()
 /** `args` with the document the session `session` last worked on, when they name none. */
 export function withSessionDocument(
   session: string | undefined,
-  args: UnknownRecord
+  args: UnknownRecord,
+  { cowork = coworkProfile }: { cowork?: boolean } = {}
 ): UnknownRecord {
   if (session === undefined || readString(args.document_id)) return args
   const remembered = sessionDocuments.get(session)
   if (!remembered) return args
   if (!documentTab(getTabById(remembered.id))) {
+    if (cowork) {
+      throw new Error(
+        `The design "${remembered.name}" was closed. ` +
+          'Call panel_open_file with its path to reopen it, or pass document_id from list_documents to work on another open design.'
+      )
+    }
     throw new Error(
       `The document this session worked on, "${remembered.name}", is closed. ` +
         'Pass document_id from list_documents to work on an open document.'

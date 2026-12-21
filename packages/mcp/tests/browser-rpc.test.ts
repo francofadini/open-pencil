@@ -7,7 +7,8 @@ import { WebSocket, WebSocketServer } from 'ws'
 import { APP_REPLACED_CLOSE_CODE } from '@open-pencil/collab/automation'
 
 import { createMCPAccess } from '#mcp/auth'
-import { createBrowserRPCBridge } from '#mcp/browser-rpc'
+import { COWORK_APP_NOT_CONNECTED_MESSAGE, createBrowserRPCBridge } from '#mcp/browser-rpc'
+import { startServer } from '#mcp/server'
 
 const AUTH_TOKEN = 'test-bridge-token'
 const RPC_BODY = { command: 'get_current_page' }
@@ -311,6 +312,45 @@ describe('BrowserRpcBridge reconnection', () => {
 
     // No browser registered — sendRPC rejects with APP_NOT_CONNECTED.
     await expect(bridge.sendRPC(RPC_BODY)).rejects.toThrow('OpenPencil app is not connected')
+  })
+
+  test('returns cowork-specific not-connected message when configured', async () => {
+    const bridge = createBrowserRPCBridge({
+      access: createMCPAccess(AUTH_TOKEN, null),
+      onConnectionChange: () => undefined,
+      appWaitTimeoutMs: 50,
+      appNotConnectedMessage: COWORK_APP_NOT_CONNECTED_MESSAGE
+    })
+
+    await expect(bridge.sendRPC(RPC_BODY)).rejects.toThrow(
+      "Canvas editor is not connected yet. Call panel_open_file with the design's path (e.g. .canvas/Design Name.fig) to open or reconnect Canvas automatically, then retry your call."
+    )
+
+    const handle = await startServer({
+      httpPort: 0,
+      withTcp: true,
+      socketPath: null,
+      authToken: AUTH_TOKEN,
+      appWaitTimeoutMs: 50,
+      host: 'cowork'
+    })
+    try {
+      const response = await fetch(`http://127.0.0.1:${handle.httpPort}/rpc`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${AUTH_TOKEN}`
+        },
+        body: JSON.stringify(RPC_BODY)
+      })
+      expect(response.status).toBe(502)
+      expect(await response.json()).toEqual({
+        ok: false,
+        error: COWORK_APP_NOT_CONNECTED_MESSAGE
+      })
+    } finally {
+      await handle.close()
+    }
   })
 
   test('response from non-browser WebSocket is ignored (ws guard)', async () => {

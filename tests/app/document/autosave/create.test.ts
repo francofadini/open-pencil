@@ -303,4 +303,95 @@ describe('document autosave', () => {
       jest.useRealTimers()
     }
   })
+
+  test('retries a failed background autosave with bounded backoff and stops once saved', async () => {
+    jest.useFakeTimers()
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    try {
+      const attempts: number[] = []
+      const { version, autosave } = setup(async (saved) => {
+        attempts.push(saved)
+        if (attempts.length <= 2) throw new Error('transient error')
+      })
+
+      version.value = 1
+      await nextTick()
+      // Initial debounced save at 3 s fails.
+      jest.advanceTimersByTime(3_000)
+      await Promise.resolve()
+      await Promise.resolve()
+      expect(attempts).toEqual([1])
+
+      // Retry #1 after 5 s also fails.
+      jest.advanceTimersByTime(4_999)
+      await Promise.resolve()
+      expect(attempts).toEqual([1])
+      jest.advanceTimersByTime(1)
+      await Promise.resolve()
+      await Promise.resolve()
+      expect(attempts).toEqual([1, 1])
+
+      // Retry #2 after 15 s succeeds.
+      jest.advanceTimersByTime(15_000)
+      await Promise.resolve()
+      await Promise.resolve()
+      expect(attempts).toEqual([1, 1, 1])
+
+      // No further retries after success.
+      jest.advanceTimersByTime(60_000)
+      await Promise.resolve()
+      expect(attempts).toEqual([1, 1, 1])
+
+      autosave.disposeAutosave()
+    } finally {
+      warn.mockRestore()
+      jest.useRealTimers()
+    }
+  })
+
+  test('bounds background retries after repeated failures and cancels them on dispose', async () => {
+    jest.useFakeTimers()
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    try {
+      let attempts = 0
+      const first = setup(async () => {
+        attempts += 1
+        throw new Error('always failing')
+      })
+      first.version.value = 1
+      await nextTick()
+      jest.advanceTimersByTime(3_000)
+      await Promise.resolve()
+      await Promise.resolve()
+      // 3 bounded retries: 5 s, 15 s, 30 s.
+      for (const delay of [5_000, 15_000, 30_000, 60_000]) {
+        jest.advanceTimersByTime(delay)
+        await Promise.resolve()
+        await Promise.resolve()
+      }
+      expect(attempts).toBe(4)
+      first.autosave.disposeAutosave()
+
+      // Disposing while a retry timer is armed cancels the retry.
+      let disposedAttempts = 0
+      const second = setup(async () => {
+        disposedAttempts += 1
+        throw new Error('fail once')
+      })
+      second.version.value = 1
+      await nextTick()
+      jest.advanceTimersByTime(3_000)
+      await Promise.resolve()
+      await Promise.resolve()
+      expect(disposedAttempts).toBe(1)
+
+      second.autosave.disposeAutosave()
+      jest.advanceTimersByTime(60_000)
+      await Promise.resolve()
+      expect(disposedAttempts).toBe(1)
+    } finally {
+      warn.mockRestore()
+      jest.useRealTimers()
+    }
+  })
 })

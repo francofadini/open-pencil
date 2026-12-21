@@ -81,5 +81,15 @@ export interface AppSwitchPageOptions {
    * fitting the viewport, so what appears is drawn where it will stay.
    */
   beforePresentation?: () => void | Promise<void>
+  /**
+   * Skips waiting for a painted frame after the page is committed (for example in a hidden or
+   * zero-sized embedded frame), so the prepared page is immediately ready for automation.
+   */
+  skipPresentationWait?: boolean
+  /**
+   * Resolves waiting on presentation early if aborted (for example when an embedded frame is
+   * hidden mid-open), without cancelling the page switch itself.
+   */
+  skipPresentationSignal?: AbortSignal
   onProgress?: SwitchPageOptions['onProgress']
 }

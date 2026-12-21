@@ -33,10 +33,20 @@ export type EmbedderExtras = Pick<
   'automation' | 'publishLibrary' | 'appearance' | 'identity' | 'exportAs'
 >
 
+export interface EmbedderOpenOptions<Document extends EmbeddedDocument> {
+  /**
+   * Called as soon as the imported document is applied to its tab, before waiting for page
+   * presentation, so the bridge can bind its keeper, autosave, and embed key immediately.
+   */
+  onDocumentReady?: (document: Document) => void
+}
+
 export interface EmbedderIo<Document extends EmbeddedDocument> {
-  open: (file: File) => Promise<Document>
+  open: (file: File, options?: EmbedderOpenOptions<Document>) => Promise<Document>
   /** Whether the document's tab is still open. */
   isOpen: (document: Document) => boolean
+  /** Finds an open document tab already carrying `key`, preventing duplicate tabs. */
+  findByKey?: (key: string) => Document | null
   /** Brings the document's tab to the front; without it, a key opened again opens anew. */
   show?: (document: Document) => void
   /** An empty document of `kind` called `name`, in a tab of its own; without it, `create` is refused. */
@@ -65,6 +75,10 @@ export function startEmbedderBridge<Document extends EmbeddedDocument>(
 ) {
   /** The page's documents by key, the one it opened without a key under `undefined`. */
   const documents = new Map<string | undefined, Shown<Document>>()
+  /** In-flight keyed opens so concurrent opens for the same key share one tab instead of duplicating. */
+  const opening = new Map<string, Promise<Document | null>>()
+  /** Keys whose `close` arrived while their open was still in flight. */
+  const closingWhileOpening = new Set<string>()
   /** The document the page last opened or showed, which `export` answers. */
   let latest: Document | null = null
   let stopped = false
@@ -100,10 +114,56 @@ export function startEmbedderBridge<Document extends EmbeddedDocument>(
   /** The open document the page keeps under `key`, or null when it has none or its tab closed. */
   function openDocument(key: string | undefined): Document | null {
     const shown = documents.get(key)
-    if (!shown) return null
-    if (io.isOpen(shown.document)) return shown.document
-    forget(key)
+    if (shown) {
+      if (io.isOpen(shown.document)) return shown.document
+      forget(key)
+    }
+    if (key !== undefined && io.findByKey) {
+      const found = io.findByKey(key)
+      if (found && io.isOpen(found)) return found
+    }
     return null
+  }
+
+  async function awaitOpening(key: string): Promise<Document | null> {
+    let result: Document | null = null
+    while (opening.has(key)) {
+      result = (await opening.get(key)) ?? null
+      if (stopped) return null
+    }
+    return result
+  }
+
+  async function showExistingKeyed(key: string, save: boolean): Promise<boolean> {
+    if (!io.show) return false
+    const waited = await awaitOpening(key)
+    if (stopped) return true
+    const existing = (waited && io.isOpen(waited) ? waited : null) ?? openDocument(key)
+    if (!existing) return false
+    if (!documents.has(key)) track(key, existing, save)
+    io.show(existing)
+    latest = existing
+    return true
+  }
+
+  function discardTracked(key: string | undefined, doc: Document): void {
+    if (documents.get(key)?.document === doc) forget(key)
+    setEmbedKey(doc, undefined)
+    if (latest === doc) latest = null
+  }
+
+  function startKeyedOpen(key: string | undefined): ((document: Document | null) => void) | null {
+    if (key === undefined) return null
+    let finish: ((document: Document | null) => void) | null = null
+    const inFlight = new Promise<Document | null>((resolve) => {
+      finish = resolve
+    })
+    opening.set(key, inFlight)
+    return (result) => {
+      opening.delete(key)
+      closingWhileOpening.delete(key)
+      finish?.(result)
+    }
   }
 
   const connection = serveEmbedder({
@@ -112,28 +172,46 @@ export function startEmbedderBridge<Document extends EmbeddedDocument>(
     page: frame.parent,
     handlers: {
       async open({ file, save, key }) {
-        const existing = key !== undefined && io.show ? openDocument(key) : null
-        if (existing && io.show) {
-          io.show(existing)
-          latest = existing
-          return {}
-        }
+        if (key !== undefined && (await showExistingKeyed(key, save))) return {}
         // An empty file stands for a document the page thinks is open; reading it would show a
         // broken design, so the page is told to send the file itself.
         if (key !== undefined && file.size === 0) throw new Error(DOCUMENT_NOT_OPEN)
-        const opened = await io.open(file)
-        if (stopped) return {}
-        track(key, opened, save)
-        return {}
+
+        const finishOpening = startKeyedOpen(key)
+        let readyDoc: Document | null = null
+        let tracked = false
+        let outcome: Document | null = null
+
+        try {
+          const opened = await io.open(file, {
+            onDocumentReady: (doc) => {
+              readyDoc = doc
+              if (stopped || (key !== undefined && closingWhileOpening.has(key))) return
+              if (!tracked) {
+                tracked = true
+                track(key, doc, save)
+              }
+            }
+          })
+          if (stopped) return {}
+          if (key !== undefined && closingWhileOpening.has(key)) {
+            discardTracked(key, opened)
+            if (io.close && io.isOpen(opened)) await io.close(opened)
+            return {}
+          }
+          if (!tracked || opened !== readyDoc) track(key, opened, save)
+          outcome = opened
+          return {}
+        } catch (error) {
+          if (readyDoc !== null) discardTracked(key, readyDoc)
+          throw error
+        } finally {
+          finishOpening?.(outcome)
+        }
       },
       async create({ kind, name, key }) {
         if (!io.create) throw new Error('create is not available')
-        const existing = key !== undefined && io.show ? openDocument(key) : null
-        if (existing && io.show) {
-          io.show(existing)
-          latest = existing
-          return {}
-        }
+        if (key !== undefined && (await showExistingKeyed(key, true))) return {}
         const created = await io.create(kind, name)
         if (stopped) return {}
         track(key, created, true)
@@ -143,9 +221,15 @@ export function startEmbedderBridge<Document extends EmbeddedDocument>(
       },
       async close({ key }) {
         if (!io.close) throw new Error('close is not available')
+        if (key !== undefined && opening.has(key)) {
+          closingWhileOpening.add(key)
+        }
         const open = openDocument(key)
         forget(key)
-        if (open) await io.close(open)
+        if (open) {
+          setEmbedKey(open, undefined)
+          await io.close(open)
+        }
         if (latest === open) latest = null
         return {}
       },
@@ -170,7 +254,11 @@ export function startEmbedderBridge<Document extends EmbeddedDocument>(
 
   return () => {
     stopped = true
-    for (const key of documents.keys()) forget(key)
+    for (const [key, shown] of documents) {
+      setEmbedKey(shown.document, undefined)
+      forget(key)
+    }
+    closingWhileOpening.clear()
     stopHearingBrandKit?.()
     connection.close()
   }

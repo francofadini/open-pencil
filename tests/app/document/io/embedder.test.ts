@@ -6,6 +6,7 @@ import { connectOpenPencil, DOCUMENT_NOT_OPEN } from '@open-pencil/embed'
 import { createDeferred } from '@open-pencil/std/async'
 import { FakeWindow, pair, settle } from '@open-pencil/test-support/embed/windows'
 
+import { embedKeyOf, setEmbedKey } from '@/app/document/io/embed-keys'
 import { startEmbedderBridge, type EmbeddedDocument } from '@/app/document/io/embedder'
 import type { DocumentKeeper } from '@/app/document/io/types'
 
@@ -213,5 +214,242 @@ describe('documents the page keeps by key', () => {
     ).rejects.toThrow(DOCUMENT_NOT_OPEN)
     await page.open(new File(['a'], 'flyer.fig'), { save: true, key: '.canvas/flyer.fig' })
     expect(open.size).toBe(2)
+  })
+
+  test('binds keeper, autosave, and embedKey in onDocumentReady before open finishes', async () => {
+    const pageWindow = new FakeWindow(PAGE)
+    const appWindow = new FakeWindow(APP)
+    const { toPage, toFrame } = pair(pageWindow, appWindow)
+    const kept: Array<{ key: string | undefined; text: string }> = []
+    const connecting = connectOpenPencil(
+      { contentWindow: toFrame, src: `${APP}/?embedder=${PAGE}` },
+      {
+        listener: pageWindow,
+        save: async ({ file, key }) => {
+          kept.push({ key, text: await file.text() })
+          return {}
+        }
+      }
+    )
+
+    const presentation = createDeferred<undefined>()
+    const ready = createDeferred<undefined>()
+    let keeper: DocumentKeeper | null = null
+    const doc: EmbeddedDocument = {
+      state: reactive({ documentName: 'Flyer', documentKind: 'design', autosaveEnabled: false }),
+      hasUnsavedChanges: () => false,
+      saveFigFile: async () => true,
+      saveFigFileCopy: async () => true,
+      setKeptDocumentSource: (next) => {
+        keeper = next
+      }
+    }
+
+    startEmbedderBridge(PAGE, Object.assign(appWindow, { parent: toPage }), {
+      open: async (_file, options) => {
+        options?.onDocumentReady?.(doc)
+        ready.resolve(undefined)
+        await presentation.promise
+        return doc
+      },
+      isOpen: () => true,
+      show: () => undefined
+    })
+
+    const page = await connecting
+    const opening = page.open(new File(['fig'], 'flyer.fig'), {
+      save: true,
+      key: '.canvas/flyer.fig'
+    })
+    await ready.promise
+
+    // Before presentation finishes, keeper, autosaveEnabled, and embedKey are already bound.
+    expect(doc.state.autosaveEnabled).toBe(true)
+    expect(embedKeyOf(doc)).toBe('.canvas/flyer.fig')
+    expect(keeper).not.toBeNull()
+    await keeper?.keep(new File(['autosaved'], 'flyer.fig'))
+    expect(kept).toEqual([{ key: '.canvas/flyer.fig', text: 'autosaved' }])
+
+    presentation.resolve(undefined)
+    await opening
+  })
+
+  test('deduplicates concurrent opens for the same key into a single tab', async () => {
+    const pageWindow = new FakeWindow(PAGE)
+    const appWindow = new FakeWindow(APP)
+    const { toPage, toFrame } = pair(pageWindow, appWindow)
+    const connecting = connectOpenPencil(
+      { contentWindow: toFrame, src: `${APP}/?embedder=${PAGE}` },
+      { listener: pageWindow, save: () => ({}) }
+    )
+
+    const releaseOpen = createDeferred<undefined>()
+    const entered = createDeferred<undefined>()
+    const created: EmbeddedDocument[] = []
+    const shown: EmbeddedDocument[] = []
+
+    startEmbedderBridge(PAGE, Object.assign(appWindow, { parent: toPage }), {
+      open: async (file, options) => {
+        const doc: EmbeddedDocument = {
+          state: reactive({
+            documentName: file.name,
+            documentKind: 'design',
+            autosaveEnabled: false
+          }),
+          hasUnsavedChanges: () => false,
+          saveFigFile: async () => true,
+          saveFigFileCopy: async () => true,
+          setKeptDocumentSource: () => undefined
+        }
+        created.push(doc)
+        options?.onDocumentReady?.(doc)
+        entered.resolve(undefined)
+        await releaseOpen.promise
+        return doc
+      },
+      isOpen: (doc) => created.includes(doc),
+      show: (doc) => shown.push(doc)
+    })
+
+    const page = await connecting
+    const first = page.open(new File(['a'], 'flyer.fig'), { save: true, key: '.canvas/flyer.fig' })
+    await entered.promise
+    const second = page.open(new File(['a'], 'flyer.fig'), {
+      save: true,
+      key: '.canvas/flyer.fig'
+    })
+
+    releaseOpen.resolve(undefined)
+    await Promise.all([first, second])
+
+    expect(created).toHaveLength(1)
+    expect(shown).toEqual(created)
+  })
+
+  test('closes cleanly without leaving an orphan tab if close arrives mid-open', async () => {
+    const pageWindow = new FakeWindow(PAGE)
+    const appWindow = new FakeWindow(APP)
+    const { toPage, toFrame } = pair(pageWindow, appWindow)
+    const connecting = connectOpenPencil(
+      { contentWindow: toFrame, src: `${APP}/?embedder=${PAGE}` },
+      { listener: pageWindow, save: () => ({}) }
+    )
+
+    const releaseBeforeReady = createDeferred<undefined>()
+    const entered = createDeferred<undefined>()
+    const openTabs = new Set<EmbeddedDocument>()
+
+    startEmbedderBridge(PAGE, Object.assign(appWindow, { parent: toPage }), {
+      open: async (file, options) => {
+        entered.resolve(undefined)
+        await releaseBeforeReady.promise
+        const doc: EmbeddedDocument = {
+          state: reactive({
+            documentName: file.name,
+            documentKind: 'design',
+            autosaveEnabled: false
+          }),
+          hasUnsavedChanges: () => false,
+          saveFigFile: async () => true,
+          saveFigFileCopy: async () => true,
+          setKeptDocumentSource: () => undefined
+        }
+        openTabs.add(doc)
+        options?.onDocumentReady?.(doc)
+        return doc
+      },
+      isOpen: (doc) => openTabs.has(doc),
+      show: () => undefined,
+      close: async (doc) => {
+        openTabs.delete(doc)
+      }
+    })
+
+    const page = await connecting
+    const opening = page.open(new File(['a'], 'flyer.fig'), {
+      save: true,
+      key: '.canvas/flyer.fig'
+    })
+    await entered.promise
+
+    await page.request('close', { key: '.canvas/flyer.fig' })
+    releaseBeforeReady.resolve(undefined)
+    await opening
+
+    expect(openTabs.size).toBe(0)
+  })
+
+  test('uses findByKey as a safety net to avoid opening a duplicate tab', async () => {
+    const pageWindow = new FakeWindow(PAGE)
+    const appWindow = new FakeWindow(APP)
+    const { toPage, toFrame } = pair(pageWindow, appWindow)
+    const connecting = connectOpenPencil(
+      { contentWindow: toFrame, src: `${APP}/?embedder=${PAGE}` },
+      { listener: pageWindow, save: () => ({}) }
+    )
+
+    const preExisting: EmbeddedDocument = {
+      state: reactive({ documentName: 'Existing', documentKind: 'design', autosaveEnabled: false }),
+      hasUnsavedChanges: () => false,
+      saveFigFile: async () => true,
+      saveFigFileCopy: async () => true,
+      setKeptDocumentSource: () => undefined
+    }
+    setEmbedKey(preExisting, '.canvas/flyer.fig')
+    let openCalls = 0
+    const shown: EmbeddedDocument[] = []
+
+    startEmbedderBridge(PAGE, Object.assign(appWindow, { parent: toPage }), {
+      open: async () => {
+        openCalls += 1
+        return preExisting
+      },
+      isOpen: (doc) => doc === preExisting,
+      findByKey: (key) => (embedKeyOf(preExisting) === key ? preExisting : null),
+      show: (doc) => shown.push(doc)
+    })
+
+    const page = await connecting
+    await page.open(new File(['a'], 'flyer.fig'), { save: true, key: '.canvas/flyer.fig' })
+
+    expect(openCalls).toBe(0)
+    expect(shown).toEqual([preExisting])
+    expect(preExisting.state.autosaveEnabled).toBe(true)
+  })
+
+  test('cleans up tracking if io.open rejects after onDocumentReady', async () => {
+    const pageWindow = new FakeWindow(PAGE)
+    const appWindow = new FakeWindow(APP)
+    const { toPage, toFrame } = pair(pageWindow, appWindow)
+    const connecting = connectOpenPencil(
+      { contentWindow: toFrame, src: `${APP}/?embedder=${PAGE}` },
+      { listener: pageWindow, save: () => ({}) }
+    )
+
+    const doc: EmbeddedDocument = {
+      state: reactive({ documentName: 'Broken', documentKind: 'design', autosaveEnabled: false }),
+      hasUnsavedChanges: () => false,
+      saveFigFile: async () => true,
+      saveFigFileCopy: async () => true,
+      setKeptDocumentSource: () => undefined
+    }
+
+    startEmbedderBridge(PAGE, Object.assign(appWindow, { parent: toPage }), {
+      open: async (_file, options) => {
+        options?.onDocumentReady?.(doc)
+        throw new Error('prepare failed')
+      },
+      isOpen: () => true,
+      show: () => undefined
+    })
+
+    const page = await connecting
+    await expect(
+      page.open(new File(['a'], 'broken.fig'), { save: true, key: '.canvas/broken.fig' })
+    ).rejects.toThrow('prepare failed')
+    expect(embedKeyOf(doc)).toBeUndefined()
+    await expect(
+      page.open(new File([], 'broken.fig'), { save: true, key: '.canvas/broken.fig' })
+    ).rejects.toThrow(DOCUMENT_NOT_OPEN)
   })
 })

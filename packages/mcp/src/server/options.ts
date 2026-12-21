@@ -44,4 +44,6 @@ export interface ServerOptions extends MCPAccessOptions {
    * before the desktop app still succeeds; tests shorten it.
    */
   appWaitTimeoutMs?: number
+  /** Host embedding the editor (e.g. `'cowork'`), to tailor disconnect guidance. */
+  host?: 'cowork'
 }

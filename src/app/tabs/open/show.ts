@@ -4,6 +4,7 @@ import type { SceneGraph } from '@open-pencil/scene-graph'
 import { errorMessage, isAbortError } from '@open-pencil/std/errors'
 import { nextShownFrame } from '@open-pencil/vue/shared/frame'
 
+import { fitPageToViewport } from '@/app/document/io/browser'
 import { applyImportedDocument } from '@/app/document/io/imported-document'
 import type { EditorPreparationHandle as DocumentLoadSession } from '@/app/editor/preparation/types'
 import type { EditorStore } from '@/app/editor/session'
@@ -18,6 +19,63 @@ import {
   switchTab,
   type Tab
 } from '@/app/tabs/state'
+
+/** Whether the editor window has no visible area (hidden tab or zero-sized embedded frame). */
+export function isViewportHidden(): boolean {
+  const win = globalThis.window
+  if (!win) return false
+  if (win.innerWidth === 0 || win.innerHeight === 0) return true
+  return globalThis.document?.visibilityState === 'hidden'
+}
+
+function watchViewportHidden(onHidden: () => void): () => void {
+  const win = globalThis.window
+  if (!win) return () => undefined
+  const check = () => {
+    if (isViewportHidden()) onHidden()
+  }
+  const hasWindowListeners = typeof win.addEventListener === 'function'
+  const doc = globalThis.document
+  const hasDocListeners = typeof doc?.addEventListener === 'function'
+  if (hasWindowListeners) win.addEventListener('resize', check)
+  if (hasDocListeners) doc.addEventListener('visibilitychange', check)
+  return () => {
+    if (hasWindowListeners) win.removeEventListener('resize', check)
+    if (hasDocListeners) doc.removeEventListener('visibilitychange', check)
+  }
+}
+
+function linkAbortSignals(
+  a?: AbortSignal,
+  b?: AbortSignal
+): { signal?: AbortSignal; dispose: () => void } {
+  if (!a) return { signal: b, dispose: () => undefined }
+  if (!b) return { signal: a, dispose: () => undefined }
+  const controller = new AbortController()
+  const onAbort = () => controller.abort(a.aborted ? a.reason : b.reason)
+  if (a.aborted || b.aborted) {
+    onAbort()
+    return { signal: controller.signal, dispose: () => undefined }
+  }
+  a.addEventListener('abort', onAbort, { once: true })
+  b.addEventListener('abort', onAbort, { once: true })
+  return {
+    signal: controller.signal,
+    dispose: () => {
+      a.removeEventListener('abort', onAbort)
+      b.removeEventListener('abort', onAbort)
+    }
+  }
+}
+
+export interface ShowImportedGraphOptions {
+  /**
+   * Skips waiting for a visible painted frame when the viewport is hidden or zero-sized (or
+   * becomes so mid-open): the page is still prepared and committed so automation can work on it
+   * immediately, and viewport fitting runs once the canvas is ready.
+   */
+  skipPresentationWhenHidden?: boolean
+}
 
 /**
  * A tab a document opens in: a new one, or an untouched empty design in front; never Home. A
@@ -94,21 +152,47 @@ export const onTabDocumentShown = documentShown.on
  * Puts an imported graph into a tab's store and shows it where it was left, or its first page
  * fitted; `prepare` runs once the document is in, before the page is shown.
  */
-export async function showImportedGraph(
+function scheduleDeferredViewPlacement(
   store: EditorStore,
-  graph: SceneGraph,
-  prepare?: () => void | Promise<void>,
-  load?: DocumentLoadSession
+  remembered: ReturnType<typeof rememberedDocumentView>
+): void {
+  void store.canvasReady.then(() => {
+    if (remembered) {
+      return nextShownFrame()
+        .then(() => {
+          store.centerOn(remembered.center.x, remembered.center.y, remembered.zoom)
+          return undefined
+        })
+        .catch(() => undefined)
+    }
+    return fitPageToViewport(store).catch(() => undefined)
+  })
+}
+
+async function placePageView(
+  store: EditorStore,
+  remembered: ReturnType<typeof rememberedDocumentView>,
+  signal?: AbortSignal
 ): Promise<void> {
-  load?.update({ phase: 'materializing', detail: store.state.documentName })
-  // The page this tab will show is prepared by switchPage below. Preparing the first page in a
-  // staging editor would load its fonts twice, and an inactive Cover page stays lazy until used.
-  await applyImportedDocument(store, graph, load, { prepare: false })
-  void documentReplaced.trigger(store)
-  load?.signal.throwIfAborted()
-  await prepare?.()
+  if (remembered) {
+    await nextShownFrame({ signal })
+    store.centerOn(remembered.center.x, remembered.center.y, remembered.zoom)
+  } else {
+    await store.fitCurrentPageToViewport(signal)
+  }
+}
+
+async function openInitialPage(
+  store: EditorStore,
+  load: DocumentLoadSession | undefined,
+  skipPresentationWhenHidden: boolean
+): Promise<void> {
+  const hideAbort = skipPresentationWhenHidden ? new AbortController() : undefined
+  const stopWatchingHidden = hideAbort ? watchViewportHidden(() => hideAbort.abort()) : undefined
+  const presentationSignal = linkAbortSignals(load?.signal, hideAbort?.signal)
   try {
     load?.signal.throwIfAborted()
+    if (hideAbort && isViewportHidden()) hideAbort.abort()
     // A document opens where it was left; a new one on its first page, fitted.
     const remembered = rememberedDocumentView(store)
     const firstPageId = store.graph.getPages()[0]?.id ?? store.graph.rootId
@@ -118,16 +202,33 @@ export async function showImportedGraph(
     // page drawn where it opens rather than one that then moves and fills in.
     await store.switchPage(pageId, {
       preparation: load,
-      beforePresentation: async () => {
-        if (remembered) {
-          await nextShownFrame({ signal: load?.signal })
-          store.centerOn(remembered.center.x, remembered.center.y, remembered.zoom)
-        } else {
-          await store.fitCurrentPageToViewport(load?.signal)
-        }
-      }
+      skipPresentationSignal: hideAbort?.signal,
+      beforePresentation: () => placePageView(store, remembered, presentationSignal.signal)
     })
     load?.signal.throwIfAborted()
+    if (hideAbort?.signal.aborted) scheduleDeferredViewPlacement(store, remembered)
+  } finally {
+    stopWatchingHidden?.()
+    presentationSignal.dispose()
+  }
+}
+
+export async function showImportedGraph(
+  store: EditorStore,
+  graph: SceneGraph,
+  prepare?: () => void | Promise<void>,
+  load?: DocumentLoadSession,
+  { skipPresentationWhenHidden = false }: ShowImportedGraphOptions = {}
+): Promise<void> {
+  load?.update({ phase: 'materializing', detail: store.state.documentName })
+  // The page this tab will show is prepared by switchPage below. Preparing the first page in a
+  // staging editor would load its fonts twice, and an inactive Cover page stays lazy until used.
+  await applyImportedDocument(store, graph, load, { prepare: false })
+  void documentReplaced.trigger(store)
+  load?.signal.throwIfAborted()
+  await prepare?.()
+  try {
+    await openInitialPage(store, load, skipPresentationWhenHidden)
   } catch (error) {
     // The document and its source are already in the tab. The new page switch now presents it.
     if (load?.supersededBy !== 'page-switch' || !isAbortError(error)) throw error

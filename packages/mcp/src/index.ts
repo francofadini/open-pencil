@@ -49,6 +49,7 @@ if (process.argv.includes('--help') || process.argv.includes('-h')) {
       `  OPENPENCIL_MCP_TOKENLESS_CLIENTS  Set to 1 to let MCP clients connect without a token\n` +
       `  OPENPENCIL_MCP_CONSENT       Set to stdio to ask over stdin/stdout before a tool reads\n` +
       `                               or writes a file it was given\n` +
+      `  OPENPENCIL_MCP_HOST          Host embedding the editor ("cowork" tailors disconnect errors)\n` +
       `  OPENPENCIL_MCP_EXIT_ON_STDIN_CLOSE  Set to 1 to shut down when stdin closes, so a\n` +
       `                               parent that starts the server through a shell wrapper\n` +
       `                               can stop it by closing the pipe. Unset for manual/CLI use.\n`
@@ -125,7 +126,8 @@ const handle = await startServer({
       ? stdioPathConsent(process.stdin, process.stdout)
       : undefined,
   appAttachTimeoutMs,
-  sessionIdleTimeoutMs
+  sessionIdleTimeoutMs,
+  host: process.env.OPENPENCIL_MCP_HOST?.trim() === 'cowork' ? 'cowork' : undefined
 })
 
 const readyMarker = process.env.OPENPENCIL_MCP_READY_MARKER

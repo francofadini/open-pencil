@@ -8,6 +8,7 @@ import { coworkExportFile } from '@/app/cowork/export'
 import { coworkPersonName } from '@/app/cowork/identity'
 import { localizedPageName } from '@/app/cowork/pages'
 import { fitPageToViewport } from '@/app/document/io/browser'
+import { embedKeyOf } from '@/app/document/io/embed-keys'
 import type { EmbedderIo } from '@/app/document/io/embedder'
 import type { EditorStore } from '@/app/editor/session'
 import {
@@ -47,8 +48,17 @@ async function withBrandKit(store: EditorStore): Promise<EditorStore> {
 export function coworkEmbedderIo(): EmbedderIo<EditorStore> {
   let automation: Automation | null = null
   return {
-    open: async (file) => withBrandKit(await openFileInNewTab(file)),
+    open: async (file, options) =>
+      withBrandKit(
+        await openFileInNewTab(file, {
+          onDocumentReady: options?.onDocumentReady,
+          skipPresentationWhenHidden: true
+        })
+      ),
     isOpen: (store) => getTabForStore(store) !== undefined,
+    findByKey: (key) =>
+      getTabsSnapshot().find((tab) => tab.kind === 'document' && embedKeyOf(tab.store) === key)
+        ?.store ?? null,
     show: (store) => {
       const tab = getTabForStore(store)
       if (tab) switchTab(tab.id)

@@ -1,5 +1,5 @@
-import { watchDebounced } from '@vueuse/core'
-import { watch } from 'vue'
+import { useTimeoutFn, watchDebounced } from '@vueuse/core'
+import { ref, watch } from 'vue'
 
 /** How long after the last edit a document saves. */
 const EDIT_SAVE_DELAY_MS = 3_000
@@ -8,6 +8,8 @@ const EDIT_SAVE_DELAY_MS = 3_000
  * waits for a save while editing goes on.
  */
 const CHECKPOINT_INTERVAL_MS = 60_000
+/** Backoff delays for retrying a background autosave after a transient failure. */
+const RETRY_DELAYS_MS = [5_000, 15_000, 30_000] as const
 
 type AutosaveOptions = {
   state: { autosaveEnabled: boolean; roomKeepsEdits: boolean }
@@ -31,11 +33,45 @@ export function createAutosave({
   let requestedVersion: number | null = null
   let saving: Promise<void> | null = null
   let disposed = false
+  let retryAttempt = 0
+  const retryDelay = ref<number>(RETRY_DELAYS_MS[0])
   // The writes whose failure is already reported: edits that join a running write share it.
   const reported = new WeakSet<Promise<void>>()
 
   function canSave(version: number) {
     return version > getSavedVersion() && state.autosaveEnabled && hasWritableSource()
+  }
+
+  const retryTimer = useTimeoutFn(
+    () => {
+      if (disposed) return
+      const latest = currentVersion()
+      if (canSave(latest)) saveInBackground(latest)
+    },
+    retryDelay,
+    { immediate: false }
+  )
+
+  function clearRetry() {
+    retryTimer.stop()
+  }
+
+  function resetRetry() {
+    clearRetry()
+    retryAttempt = 0
+  }
+
+  function scheduleRetry() {
+    if (disposed || retryTimer.isPending.value || saving !== null || requestedVersion !== null) {
+      return
+    }
+    const version = currentVersion()
+    if (!canSave(version)) return
+    const delay = RETRY_DELAYS_MS[retryAttempt]
+    if (delay === undefined) return
+    retryAttempt += 1
+    retryDelay.value = delay
+    retryTimer.start()
   }
 
   async function runSaves() {
@@ -44,13 +80,17 @@ export function createAutosave({
       const version = requestedVersion
       requestedVersion = null
       if (!canSave(version)) continue
+      clearRetry()
       await saveCurrentDocument(version)
+      retryAttempt = 0
     }
   }
 
   function reportFailure(error: unknown) {
     console.warn('Autosave failed:', error)
-    if (!disposed) onFailed?.(error)
+    if (disposed) return
+    onFailed?.(error)
+    scheduleRetry()
   }
 
   /** Saves `version` with nobody waiting on it, so a failure is reported once per write. */
@@ -63,6 +103,7 @@ export function createAutosave({
 
   function requestSave(version: number): Promise<void> {
     if (disposed || !canSave(version)) return Promise.resolve()
+    clearRetry()
     requestedVersion = Math.max(requestedVersion ?? version, version)
     if (!saving) {
       saving = runSaves().finally(() => {
@@ -85,6 +126,10 @@ export function createAutosave({
       maxWait: CHECKPOINT_INTERVAL_MS
     }
   )
+  // A fresh edit resets any backoff left over from an earlier failed write.
+  const stopReset = watch(currentVersion, () => {
+    resetRetry()
+  })
   // Edits waiting for a checkpoint are the tab's alone once the room stops keeping them.
   const stopKept = watch(
     () => state.roomKeepsEdits,
@@ -98,7 +143,9 @@ export function createAutosave({
     disposeAutosave() {
       disposed = true
       requestedVersion = null
+      clearRetry()
       stop()
+      stopReset()
       stopKept()
     }
   }

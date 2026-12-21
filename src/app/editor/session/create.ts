@@ -32,14 +32,13 @@ import {
   createEditorStoreModules,
   defineEditorStoreAccessors
 } from '@/app/editor/session/modules'
+import { awaitCommittedPagePresentation } from '@/app/editor/session/presentation'
 import { scopedStoreFactory } from '@/app/editor/session/scope'
 import {
   createInitialAppEditorState,
   type AppEditorState,
   type AppSwitchPageOptions
 } from '@/app/editor/session/types'
-import { notificationMessages } from '@/app/i18n/notifications'
-import { toast } from '@/app/shell/ui'
 import { IS_TAURI } from '@/constants'
 
 export { EDITOR_TOOLS as TOOLS, TOOL_SHORTCUTS } from '@open-pencil/core'
@@ -166,20 +165,14 @@ function buildEditorStore(initialGraph?: SceneGraph) {
       preparation.signal.throwIfAborted()
       if (prepared) {
         editor.commitPageSwitch(prepared)
-        preparation.update({ phase: 'preparing-render', detail: page?.name ?? null })
-        await options.beforePresentation?.()
-        preparation.signal.throwIfAborted()
-        try {
-          await preparationController.waitForPresentation(preparation.id, editor.state)
-        } catch (error) {
-          preparation.signal.throwIfAborted()
-          // The page is in by now: a canvas that cannot show it fails the render, not the
-          // switch, so an open that waits on it keeps its document.
-          preparation.fail({ code: 'render-failed', message: errorMessage(error), retryable: true })
-          toast.error(notificationMessages.get().operationFailed({ error: errorMessage(error) }))
-          return
-        }
-        preparation.signal.throwIfAborted()
+        const presented = await awaitCommittedPagePresentation(
+          preparationController,
+          preparation,
+          editor.state,
+          page?.name ?? null,
+          options
+        )
+        if (!presented) return
       }
       succeeded = true
     } catch (error) {

@@ -17,6 +17,7 @@ import { refreshOpenedFigCover, watchOpenedFigCover } from '@/app/tabs/open/cove
 import { findTabByFileIdentity } from '@/app/tabs/open/identity'
 import {
   failPreparation,
+  isViewportHidden,
   releaseOpeningTab,
   reusableTabStore,
   showImportedGraph
@@ -28,6 +29,29 @@ const fileOpenCoordinator = createFileOpenCoordinator()
 
 function isDOMImportFile(file: File): boolean {
   return /\.(html?|xhtml)$/i.test(file.name)
+}
+
+async function readNonDOMFile(
+  file: File,
+  path: string | undefined,
+  signal: AbortSignal,
+  onDecoding: () => void
+): Promise<{ imported: SceneGraph; sourceFormat: string; isFig: boolean }> {
+  const isFig = isFigArchiveName(file.name)
+  if (isFig) {
+    onDecoding()
+    return { imported: await readFigDocument(file, signal), sourceFormat: 'fig', isFig }
+  }
+  const result = await io.readDocument(
+    {
+      name: file.name,
+      mimeType: file.type || undefined,
+      data: new Uint8Array(await file.arrayBuffer()),
+      readAsset: documentAssetReader(path)
+    },
+    { icons: appIcons }
+  )
+  return { imported: result.graph, sourceFormat: result.sourceFormat, isFig }
 }
 
 /** A page fetched from the web: the address it came from and what its document is called. */
@@ -54,6 +78,16 @@ export interface OpenInTabOptions {
   webPage?: OpenedWebPage
   /** Cancels the open, as the user cancelling it does: the tab it was opening closes. */
   signal?: AbortSignal
+  /**
+   * Runs as soon as the imported document is applied to its tab and its source is set, before
+   * page preparation or waiting for presentation.
+   */
+  onDocumentReady?: (store: EditorStore) => void | Promise<void>
+  /**
+   * Does not block opening on a painted frame while the viewport is hidden or zero-sized (or
+   * becomes so mid-open).
+   */
+  skipPresentationWhenHidden?: boolean
 }
 
 /**
@@ -62,7 +96,14 @@ export interface OpenInTabOptions {
  */
 export async function openFileInNewTab(
   file: File,
-  { handle, path, webPage, signal }: OpenInTabOptions = {}
+  {
+    handle,
+    path,
+    webPage,
+    signal,
+    onDocumentReady,
+    skipPresentationWhenHidden
+  }: OpenInTabOptions = {}
 ): Promise<EditorStore> {
   const domImport = webPage !== undefined || isDOMImportFile(file)
   const identity: DocumentSourceIdentity = {
@@ -117,42 +158,28 @@ export async function openFileInNewTab(
     load.signal.throwIfAborted()
     if (domImport) {
       await store.openDOMFile(file, { handle, path, webPage, preparation: load })
+      await onDocumentReady?.(store)
       completion.resolve(undefined)
       succeeded = true
       return store
     }
 
-    await nextFrame()
+    if (!(skipPresentationWhenHidden && isViewportHidden())) await nextFrame()
     load.update({ phase: 'reading', detail: file.name })
-    const isFig = isFigArchiveName(file.name)
-    let imported: SceneGraph
-    let sourceFormat: string
-    if (isFig) {
+    const { imported, sourceFormat, isFig } = await readNonDOMFile(file, path, load.signal, () =>
       load.update({ phase: 'decoding', detail: file.name })
-      imported = await readFigDocument(file, load.signal)
-      sourceFormat = 'fig'
-    } else {
-      const result = await io.readDocument(
-        {
-          name: file.name,
-          mimeType: file.type || undefined,
-          data: new Uint8Array(await file.arrayBuffer()),
-          readAsset: documentAssetReader(path)
-        },
-        { icons: appIcons }
-      )
-      imported = result.graph
-      sourceFormat = result.sourceFormat
-    }
+    )
 
     await showImportedGraph(
       store,
       imported,
-      () => {
+      async () => {
         store.setDocumentSource(file.name, sourceFormat, handle, path)
         if (isFig && path) watchOpenedFigCover(path, store)
+        await onDocumentReady?.(store)
       },
-      load
+      load,
+      { skipPresentationWhenHidden }
     )
     if (isFig && path) refreshOpenedFigCover(path, store)
     signal?.throwIfAborted()

@@ -25,6 +25,9 @@ const APP_WAIT_TIMEOUT = APP_WAIT_DEADLINE_MS
 const APP_NOT_CONNECTED_MESSAGE =
   'OpenPencil app is not connected. STOP and tell the user: "The OpenPencil desktop app is not running, no document is open, or the desktop app is connected to a different MCP server. Please start OpenPencil, open a document, and try again." Do NOT attempt to start the app yourself or retry automatically.'
 
+export const COWORK_APP_NOT_CONNECTED_MESSAGE =
+  "Canvas editor is not connected yet. Call panel_open_file with the design's path (e.g. .canvas/Design Name.fig) to open or reconnect Canvas automatically, then retry your call."
+
 type BrowserRPCBridgeOptions = {
   /** Who may register as the app (`app`) and send it requests over the socket (`rpc`). */
   access: MCPAccess
@@ -38,6 +41,8 @@ type BrowserRPCBridgeOptions = {
    * a call still waiting for its turn never runs. Defaults to 20 s.
    */
   rpcTimeoutMs?: number
+  /** Error message returned when no app is connected. Defaults to the desktop app message. */
+  appNotConnectedMessage?: string
 }
 
 type ConnectionListener = (connected: boolean) => void
@@ -95,7 +100,8 @@ export function createBrowserRPCBridge({
   scope = 'document',
   onConnectionChange,
   appWaitTimeoutMs = APP_WAIT_TIMEOUT,
-  rpcTimeoutMs = RPC_TIMEOUT
+  rpcTimeoutMs = RPC_TIMEOUT,
+  appNotConnectedMessage = APP_NOT_CONNECTED_MESSAGE
 }: BrowserRPCBridgeOptions) {
   const pending = new Map<string, PendingRequest>()
   const clients = new Set<WebSocket>()
@@ -147,7 +153,7 @@ export function createBrowserRPCBridge({
 
       const timer = setTimeout(() => {
         if (waiter) connectionWaiters.delete(waiter)
-        reject(new Error(APP_NOT_CONNECTED_MESSAGE))
+        reject(new Error(appNotConnectedMessage))
       }, appWaitTimeoutMs)
 
       waiter = {
@@ -206,7 +212,7 @@ export function createBrowserRPCBridge({
       const doSend = () => {
         const ws = browserWs
         if (!ws || ws.readyState !== ws.OPEN || !browserRegistered) {
-          reject(new Error(APP_NOT_CONNECTED_MESSAGE))
+          reject(new Error(appNotConnectedMessage))
           return
         }
         const id = randomUUID()
