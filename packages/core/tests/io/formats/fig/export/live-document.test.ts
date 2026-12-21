@@ -1,3 +1,4 @@
+import { sha1 } from '@noble/hashes/legacy.js'
 import { expect, test } from 'bun:test'
 
 import { createEditor } from '@open-pencil/core'
@@ -30,8 +31,8 @@ test('font digests cover a font added while they load', async () => {
 })
 
 // In non-secure HTTP contexts `crypto` exists while `crypto.subtle` is undefined; exporting a
-// document with loaded fonts must still succeed using the zero-digest fallback.
-test('font digests fall back cleanly when crypto.subtle is unavailable', async () => {
+// document with loaded fonts must still compute a real SHA-1 digest without throwing.
+test('font digests compute real SHA-1 when crypto.subtle is unavailable', async () => {
   const inter = expectDefined(
     await fontManager.fetchBundledFont('/InterVariable.ttf'),
     'bundled Inter font'
@@ -45,7 +46,7 @@ test('font digests fall back cleanly when crypto.subtle is unavailable', async (
   Object.defineProperty(crypto, 'subtle', { value: undefined, configurable: true })
   try {
     const digests = await settleFontDigestMap(graph)
-    expect(digests.get('InterNoSubtle|Regular')).toEqual(new Uint8Array(20))
+    expect(digests.get('InterNoSubtle|Regular')).toEqual(sha1(new Uint8Array(inter)))
   } finally {
     if (descriptor) Object.defineProperty(crypto, 'subtle', descriptor)
     else delete (crypto as { subtle?: unknown }).subtle

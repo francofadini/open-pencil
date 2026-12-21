@@ -1,3 +1,5 @@
+import { sha1 } from '@noble/hashes/legacy.js'
+
 import type { SceneGraph } from '@open-pencil/scene-graph'
 
 import { fontManager } from '#core/text/font/manager'
@@ -10,7 +12,7 @@ async function computeFontDigest(data: ArrayBuffer): Promise<Uint8Array> {
     const hash = await crypto.subtle.digest('SHA-1', data)
     return new Uint8Array(hash)
   }
-  return new Uint8Array(20)
+  return sha1(new Uint8Array(data))
 }
 
 async function getFontDigest(family: string, style: string): Promise<Uint8Array | null> {
