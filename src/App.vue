@@ -6,6 +6,7 @@ import { computed } from 'vue'
 
 import { useLocale } from '@open-pencil/vue/i18n'
 
+import { coworkProfile } from '@/app/cowork/profile'
 import { useInterfaceDirection } from '@/app/i18n/direction'
 import { interfaceScalePreference } from '@/app/shell/interface-scale'
 import { animationsEnabled } from '@/app/shell/motion'
@@ -16,9 +17,10 @@ import { animationsEnabled } from '@/app/shell/motion'
  */
 const { locale } = useLocale()
 const dir = useInterfaceDirection()
+const brandName = coworkProfile ? 'cowork' : 'OpenPencil'
 
 useHead({
-  titleTemplate: (title) => (title ? `${title} — OpenPencil` : 'OpenPencil'),
+  titleTemplate: (title) => (title ? `${title} — ${brandName}` : brandName),
   htmlAttrs: {
     lang: locale,
     dir,

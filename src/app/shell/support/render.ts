@@ -56,12 +56,14 @@ export function renderSupportNotice(notice: SupportNotice, doc: Document = docum
     container.append(paragraph)
   }
 
-  const links = doc.createElement('nav')
-  notice.links.forEach((link, index) => {
-    if (index > 0) links.append(doc.createTextNode(' · '))
-    links.append(createLink(doc, link.label, link.url))
-  })
-  container.append(links)
+  if (notice.links.length > 0) {
+    const links = doc.createElement('nav')
+    notice.links.forEach((link, index) => {
+      if (index > 0) links.append(doc.createTextNode(' · '))
+      links.append(createLink(doc, link.label, link.url))
+    })
+    container.append(links)
+  }
 
   if (notice.details.length > 0) {
     const details = doc.createElement('details')

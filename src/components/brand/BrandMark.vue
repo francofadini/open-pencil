@@ -2,6 +2,7 @@
 import { tv } from 'tailwind-variants'
 import { computed } from 'vue'
 
+import { coworkProfile } from '@/app/cowork/profile'
 import brandMarkTheme from '@/theme/brand'
 
 import type { BrandMarkProps } from './types'
@@ -32,7 +33,7 @@ const source = computed(() => {
   <img
     :src="source"
     :class="brandMark({ class: className })"
-    :alt="decorative ? '' : 'OpenPencil'"
+    :alt="decorative ? '' : coworkProfile ? 'cowork' : 'OpenPencil'"
     width="16"
     height="16"
   />

@@ -200,3 +200,43 @@ describe('problem report without the report service', () => {
     expect(official.searchParams.get('platform')).toBe('Web (app.openpencil.dev)')
   })
 })
+
+describe('cowork support guidance', () => {
+  test('replaces OpenPencil mentions and drops upstream links for unsupported browsers', () => {
+    const notice = unsupportedNotice(
+      environment({ os: 'macos', browser: 'safari', browserVersion: 16.2 }),
+      MISSING,
+      'cowork'
+    )
+    expect(notice.heading).toBe('Update Safari to run cowork')
+    expect(notice.paragraphs.join(' ')).toContain('cowork')
+    expect(notice.paragraphs.join(' ')).not.toContain('OpenPencil')
+    expect(notice.links).toEqual([])
+  })
+
+  test('keeps OS download links while dropping OpenPencil links on Windows desktop', () => {
+    const notice = unsupportedNotice(
+      environment({ host: 'desktop', os: 'windows', browser: 'edge', browserVersion: 100 }),
+      MISSING,
+      'cowork'
+    )
+    expect(notice.heading).toBe('Update WebView2 to run cowork')
+    expect(notice.paragraphs.join(' ')).not.toContain('OpenPencil')
+    expect(notice.links).toEqual([{ label: 'Download WebView2', url: WEBVIEW2_DOWNLOAD_URL }])
+  })
+
+  test('uses cowork copy and drops upstream links on boot failure', () => {
+    const notice = bootFailureNotice(
+      environment({ host: 'desktop', os: 'macos', browser: 'safari', osVersion: '13.7.8' }),
+      new Error('boom'),
+      'cowork'
+    )
+    expect(notice.heading).toBe("cowork couldn't start")
+    expect(notice.paragraphs[1]).toContain('cowork renders')
+    expect(notice.paragraphs[2]).toBe(
+      'If it keeps happening, reopen cowork or ask for help and share the details below.'
+    )
+    expect(notice.paragraphs.join(' ')).not.toContain('OpenPencil')
+    expect(notice.links).toEqual([])
+  })
+})

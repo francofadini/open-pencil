@@ -34,9 +34,25 @@ const BROWSER_LABELS = {
   unknown: 'this browser'
 } as const
 
-export function requirementsSentence(): string {
+export type SupportBrand = 'openpencil' | 'cowork'
+
+export function isCoworkBrand(): boolean {
+  if (import.meta.env.MODE === 'cowork') return true
+  if (typeof location === 'undefined') return false
+  return new URLSearchParams(location.search).get('profile') === 'cowork'
+}
+
+function defaultBrand(): SupportBrand {
+  return isCoworkBrand() ? 'cowork' : 'openpencil'
+}
+
+function brandLabel(brand: SupportBrand): string {
+  return brand === 'cowork' ? 'cowork' : 'OpenPencil'
+}
+
+export function requirementsSentence(brand: SupportBrand = defaultBrand()): string {
   const { chrome, edge, firefox, safari } = BROWSER_BASELINE
-  return `OpenPencil needs Chrome ${chrome}, Edge ${edge}, Firefox ${firefox}, or Safari ${safari} or later.`
+  return `${brandLabel(brand)} needs Chrome ${chrome}, Edge ${edge}, Firefox ${firefox}, or Safari ${safari} or later.`
 }
 
 function majorVersion(version: string | undefined): number | undefined {
@@ -128,55 +144,56 @@ interface Advice {
   extraLinks?: SupportLink[]
 }
 
-function desktopAdvice(env: SupportEnvironment): Advice {
+function desktopAdvice(env: SupportEnvironment, brand: SupportBrand): Advice {
+  const name = brandLabel(brand)
   switch (env.os) {
     case 'macos': {
       const major = majorVersion(env.osVersion)
       const running = env.osVersion ? `This Mac is running macOS ${env.osVersion}. ` : ''
       if (major !== undefined && major < MINIMUM_MACOS_VERSION) {
         return {
-          heading: `OpenPencil needs macOS ${MINIMUM_MACOS_VERSION} or later`,
+          heading: `${name} needs macOS ${MINIMUM_MACOS_VERSION} or later`,
           paragraphs: [
-            `${running}OpenPencil renders with the WebKit engine that ships with macOS, and this version is too old to run it. Upgrade to macOS ${MINIMUM_MACOS_VERSION} or later to use OpenPencil.`
+            `${running}${name} renders with the WebKit engine that ships with macOS, and this version is too old to run it. Upgrade to macOS ${MINIMUM_MACOS_VERSION} or later to use ${name}.`
           ]
         }
       }
       return {
-        heading: 'Update macOS to run OpenPencil',
+        heading: `Update macOS to run ${name}`,
         paragraphs: [
-          `${running}OpenPencil renders with the WebKit engine that ships with macOS, and this Mac's copy is older than Safari ${BROWSER_BASELINE.safari}.`,
-          'Open System Settings → General → Software Update, install the available macOS and Safari updates, then reopen OpenPencil.'
+          `${running}${name} renders with the WebKit engine that ships with macOS, and this Mac's copy is older than Safari ${BROWSER_BASELINE.safari}.`,
+          `Open System Settings → General → Software Update, install the available macOS and Safari updates, then reopen ${name}.`
         ]
       }
     }
     case 'linux':
       return {
-        heading: 'Update WebKitGTK to run OpenPencil',
+        heading: `Update WebKitGTK to run ${name}`,
         paragraphs: [
-          `OpenPencil renders with WebKitGTK${env.webviewVersion ? ` ${env.webviewVersion}` : ''}, which is too old.`,
-          `Update the webkit2gtk-4.1 package to ${MINIMUM_WEBKITGTK_VERSION} or later with your distribution's package manager, then reopen OpenPencil.`
+          `${name} renders with WebKitGTK${env.webviewVersion ? ` ${env.webviewVersion}` : ''}, which is too old.`,
+          `Update the webkit2gtk-4.1 package to ${MINIMUM_WEBKITGTK_VERSION} or later with your distribution's package manager, then reopen ${name}.`
         ]
       }
     case 'windows':
       return {
-        heading: 'Update WebView2 to run OpenPencil',
+        heading: `Update WebView2 to run ${name}`,
         paragraphs: [
-          `OpenPencil renders with the Microsoft Edge WebView2 Runtime${env.webviewVersion ? ` ${env.webviewVersion}` : ''}, which is too old.`,
-          'Install the latest Evergreen runtime from Microsoft, then reopen OpenPencil.'
+          `${name} renders with the Microsoft Edge WebView2 Runtime${env.webviewVersion ? ` ${env.webviewVersion}` : ''}, which is too old.`,
+          `Install the latest Evergreen runtime from Microsoft, then reopen ${name}.`
         ],
         extraLinks: [{ label: 'Download WebView2', url: WEBVIEW2_DOWNLOAD_URL }]
       }
     default:
       return {
-        heading: 'OpenPencil needs a newer WebView',
+        heading: `${name} needs a newer WebView`,
         paragraphs: [
-          'The system WebView engine is too old to run OpenPencil. Install your operating system updates, then reopen OpenPencil.'
+          `The system WebView engine is too old to run ${name}. Install your operating system updates, then reopen ${name}.`
         ]
       }
   }
 }
 
-function browserUpdateSteps(env: SupportEnvironment): string {
+function browserUpdateSteps(env: SupportEnvironment, brand: SupportBrand): string {
   switch (env.browser) {
     case 'chrome':
       return 'Open the Chrome menu → Help → About Google Chrome to install the update.'
@@ -187,26 +204,27 @@ function browserUpdateSteps(env: SupportEnvironment): string {
     case 'firefox':
       return 'Open the Firefox menu → Help → About Firefox to install the update.'
     case 'safari':
-      return 'Update it through System Settings → General → Software Update, or open OpenPencil in a current Chrome, Edge, or Firefox.'
+      return `Update it through System Settings → General → Software Update, or open ${brandLabel(brand)} in a current Chrome, Edge, or Firefox.`
     default:
-      return requirementsSentence()
+      return requirementsSentence(brand)
   }
 }
 
-function browserAdvice(env: SupportEnvironment): Advice {
+function browserAdvice(env: SupportEnvironment, brand: SupportBrand): Advice {
+  const name = brandLabel(brand)
   if (env.os === 'ios') {
     return {
-      heading: 'Update iOS to run OpenPencil',
+      heading: `Update iOS to run ${name}`,
       paragraphs: [
-        `OpenPencil needs iOS ${BROWSER_BASELINE.ios} or later. Every browser on iPhone and iPad uses the system WebKit engine, so update in Settings → General → Software Update.`
+        `${name} needs iOS ${BROWSER_BASELINE.ios} or later. Every browser on iPhone and iPad uses the system WebKit engine, so update in Settings → General → Software Update.`
       ]
     }
   }
   const baseline = baselineBrowserFor(env)
   if (baseline === undefined) {
     return {
-      heading: "OpenPencil can't run in this browser",
-      paragraphs: [requirementsSentence()]
+      heading: `${name} can't run in this browser`,
+      paragraphs: [requirementsSentence(brand)]
     }
   }
   const label = BROWSER_LABELS[env.browser]
@@ -217,11 +235,11 @@ function browserAdvice(env: SupportEnvironment): Advice {
       : `${label} ${versionLabel(env.browserVersion)} detected. `
   const needs =
     env.browser === 'opera'
-      ? `OpenPencil needs Opera built on Chrome ${minimum} or later.`
-      : `OpenPencil needs ${label} ${minimum} or later.`
+      ? `${name} needs Opera built on Chrome ${minimum} or later.`
+      : `${name} needs ${label} ${minimum} or later.`
   return {
-    heading: `Update ${label} to run OpenPencil`,
-    paragraphs: [`${detected}${needs}`, browserUpdateSteps(env)]
+    heading: `Update ${label} to run ${name}`,
+    paragraphs: [`${detected}${needs}`, browserUpdateSteps(env, brand)]
   }
 }
 
@@ -238,29 +256,41 @@ function claimsSupportedVersion(env: SupportEnvironment): boolean {
 /** Notice for an engine that fails the support sentinels before boot. */
 export function unsupportedNotice(
   env: SupportEnvironment,
-  missing: readonly string[]
+  missing: readonly string[],
+  brand: SupportBrand = defaultBrand()
 ): SupportNotice {
+  const name = brandLabel(brand)
   const details = [`Missing: ${missing.join(', ')}`, ...environmentDetails(env)]
-  const report = issueLink(env, 'bug: unsupported browser notice shown', details)
 
   if (env.host === 'browser' && claimsSupportedVersion(env)) {
     return {
       heading: 'A required browser feature is unavailable',
       paragraphs: [
-        `Your browser reports ${BROWSER_LABELS[env.browser]} ${versionLabel(env.browserVersion ?? 0)}, which should run OpenPencil, but it is missing ${missing.join(', ')}.`,
+        `Your browser reports ${BROWSER_LABELS[env.browser]} ${versionLabel(env.browserVersion ?? 0)}, which should run ${name}, but it is missing ${missing.join(', ')}.`,
         'A browser policy, an extension, or a preview build may have disabled it. Try a current release of Chrome, Edge, Firefox, or Safari.'
       ],
       details,
-      links: [requirementsLink(), report]
+      links:
+        brand === 'cowork'
+          ? []
+          : [requirementsLink(), issueLink(env, 'bug: unsupported browser notice shown', details)]
     }
   }
 
-  const advice = env.host === 'desktop' ? desktopAdvice(env) : browserAdvice(env)
+  const advice = env.host === 'desktop' ? desktopAdvice(env, brand) : browserAdvice(env, brand)
+  const extraLinks = advice.extraLinks ?? []
   return {
     heading: advice.heading,
     paragraphs: advice.paragraphs,
     details,
-    links: [requirementsLink(), ...(advice.extraLinks ?? []), report]
+    links:
+      brand === 'cowork'
+        ? extraLinks
+        : [
+            requirementsLink(),
+            ...extraLinks,
+            issueLink(env, 'bug: unsupported browser notice shown', details)
+          ]
   }
 }
 
@@ -275,25 +305,36 @@ function errorDetails(error: unknown): string[] {
   return [summary, ...frames]
 }
 
-function bootFailureHint(env: SupportEnvironment): string {
-  if (env.host === 'browser') return requirementsSentence()
+function bootFailureHint(env: SupportEnvironment, brand: SupportBrand): string {
+  const name = brandLabel(brand)
+  if (env.host === 'browser') return requirementsSentence(brand)
   if (env.os === 'macos') {
-    return 'OpenPencil renders with the WebKit engine that ships with macOS. If this Mac has pending macOS or Safari updates, install them first.'
+    return `${name} renders with the WebKit engine that ships with macOS. If this Mac has pending macOS or Safari updates, install them first.`
   }
-  return 'OpenPencil renders with the system WebView engine. If your operating system has pending updates, install them first.'
+  return `${name} renders with the system WebView engine. If your operating system has pending updates, install them first.`
 }
 
 /** Notice for an app that failed while loading and left the window blank. */
-export function bootFailureNotice(env: SupportEnvironment, error: unknown): SupportNotice {
+export function bootFailureNotice(
+  env: SupportEnvironment,
+  error: unknown,
+  brand: SupportBrand = defaultBrand()
+): SupportNotice {
+  const name = brandLabel(brand)
   const details = [...errorDetails(error), ...environmentDetails(env)]
   return {
-    heading: "OpenPencil couldn't start",
+    heading: `${name} couldn't start`,
     paragraphs: [
       'Something failed while the app was loading, so nothing could be shown.',
-      bootFailureHint(env),
-      'If it keeps happening, report the problem and include the details below.'
+      bootFailureHint(env, brand),
+      brand === 'cowork'
+        ? 'If it keeps happening, reopen cowork or ask for help and share the details below.'
+        : 'If it keeps happening, report the problem and include the details below.'
     ],
     details,
-    links: [requirementsLink(), issueLink(env, 'bug: app fails to start', details)]
+    links:
+      brand === 'cowork'
+        ? []
+        : [requirementsLink(), issueLink(env, 'bug: app fails to start', details)]
   }
 }

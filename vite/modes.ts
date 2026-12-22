@@ -4,6 +4,7 @@ import type { PluginOption } from 'vite'
 import { viteSingleFile } from 'vite-plugin-singlefile'
 
 import { cloudSitePlugin } from './cloud-site.ts'
+import { coworkBrandPlugin } from './cowork-brand.ts'
 import { browserTestPlugin } from './e2e.ts'
 import { metricsBrandPlugin } from './metrics.ts'
 import { openPencilPwaPlugin } from './pwa.ts'
@@ -107,7 +108,7 @@ const BUILD_MODES = {
     sourcemaps: false,
     automation: false,
     cloudSite: false,
-    plugins: () => [openPencilPwaPlugin({ disable: true })]
+    plugins: () => [openPencilPwaPlugin({ disable: true }), coworkBrandPlugin()]
   },
   // `--mode widget`: only the MCP document widget, as one HTML document with everything inside,
   // which a Cloud server serves to MCP Apps clients as the widget's resource.
