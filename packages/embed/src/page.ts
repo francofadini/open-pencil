@@ -37,9 +37,10 @@ type PagePort = EmbedPort<PageMethods, FrameMethods, FrameEvents, Record<never, 
 export type OpenPencilEditor = {
   /**
    * Opens `file` in the frame; with `save`, the frame saves it through the page's `save`. With
-   * `key`, the document gets a tab of its own, which opening the same key again only shows.
+   * `key`, the document gets a tab of its own, which opening the same key again only shows. With
+   * `node`, the frame shows that layer, selected and fitted in its canvas.
    */
-  open: (file: File, options?: { save?: boolean; key?: string }) => Promise<object>
+  open: (file: File, options?: { save?: boolean; key?: string; node?: string }) => Promise<object>
   /** The open document as a `.fig` file, which the frame counts as saved, as a download. */
   export: () => Promise<File>
   /** The frame's other requests, as `frameMethods` declares them. */
@@ -73,7 +74,12 @@ function connectTo(
   })
   const editor: OpenPencilEditor = {
     open: (file, options = {}) =>
-      port.request('open', { file, save: options.save ?? false, key: options.key }),
+      port.request('open', {
+        file,
+        save: options.save ?? false,
+        key: options.key,
+        node: options.node
+      }),
     export: async () => (await port.request('export')).file,
     request: port.request,
     on: port.on,

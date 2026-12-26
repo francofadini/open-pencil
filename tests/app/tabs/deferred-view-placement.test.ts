@@ -7,6 +7,7 @@ import { expectDefined } from '@open-pencil/test-support/assert'
 
 import { toast } from '@/app/shell/ui'
 import { closeTab, createTab, getTabsSnapshot, openFileInNewTab } from '@/app/tabs'
+import { showOpenDocument } from '@/app/tabs/open/layer'
 
 const flush = () =>
   new Promise<void>((resolve) => {
@@ -105,6 +106,24 @@ describe('deferred viewport placement', () => {
     expect(viewport.visibilityListeners).toHaveLength(0)
   })
 
+  test('fits again while the frame grows after it is shown', async () => {
+    const viewport = setupViewportGlobals({ width: 0, height: 0 })
+    createTab()
+    const store = await openFileInNewTab(new File(['fig'], 'growing.fig'), {
+      skipPresentationWhenHidden: true
+    })
+    const sizes: number[] = []
+    vi.spyOn(store, 'zoomToFit').mockImplementation(() => {
+      sizes.push(store.getViewportSize().width)
+      if (sizes.length === 1) queueMicrotask(() => store.setViewportSize(800, 600))
+    })
+    store.markCanvasReady()
+    store.setViewportSize(1, 1)
+    viewport.resizeTo(800, 600)
+    await flush()
+    expect(sizes).toEqual([1, 800])
+  })
+
   test('does not fit and cleans up listeners when the tab closes before reveal', async () => {
     const viewport = setupViewportGlobals({ width: 0, height: 0 })
     createTab()
@@ -130,5 +149,102 @@ describe('deferred viewport placement', () => {
     viewport.resizeTo(800, 600)
     await flush()
     expect(zoomToFit).not.toHaveBeenCalled()
+  })
+
+  /** A document of two pages, its second holding a small layer inside a frame. */
+  function twoPages() {
+    const graph = new SceneGraph()
+    const [first] = graph.getPages()
+    const cover = graph.createNode('FRAME', first.id, { width: 3000, height: 3000 })
+    const second = graph.addPage('Phone')
+    const frame = graph.createNode('FRAME', second.id, { x: 5000, width: 900, height: 900 })
+    const layer = graph.createNode('RECTANGLE', frame.id, { x: 100, y: 200, width: 40, height: 20 })
+    vi.spyOn(figModule, 'readFigFile').mockResolvedValue(graph)
+    return { first, cover, second, layer }
+  }
+
+  type Store = Awaited<ReturnType<typeof openFileInNewTab>>
+
+  /** The world point in the middle of the canvas, less the 50 px the toolbar takes below. */
+  function viewCenter(store: Store) {
+    const { panX, panY, zoom } = store.state
+    return { x: (400 + 10 - panX) / zoom, y: (300 - 20 - panY) / zoom }
+  }
+
+  function expectOnLayer(store: Store, layerId: string, pageId: string) {
+    expect(store.state.currentPageId).toBe(pageId)
+    expect([...store.state.selectedIds]).toEqual([layerId])
+    const center = viewCenter(store)
+    expect(center.x).toBeCloseTo(5120)
+    expect(center.y).toBeCloseTo(210)
+    expect(store.hasUnsavedChanges()).toBe(false)
+  }
+
+  test('opens on a layer of another page, fitted once the frame has a size', async () => {
+    const { second, layer } = twoPages()
+    const viewport = setupViewportGlobals({ width: 0, height: 0 })
+    createTab()
+    const store = await openFileInNewTab(new File(['fig'], 'on-layer.fig'), {
+      skipPresentationWhenHidden: true,
+      node: layer.id
+    })
+    const zoomToFit = vi.spyOn(store, 'zoomToFit')
+    store.markCanvasReady()
+    await flush()
+    expect(store.state.currentPageId).toBe(second.id)
+
+    // The frame shows a sliver first, as a panel sliding open does, then its whole size.
+    viewport.resizeTo(20, 600)
+    store.setViewportSize(20, 600)
+    await Promise.resolve()
+    store.setViewportSize(800, 600)
+    await flush()
+    expectOnLayer(store, layer.id, second.id)
+    expect(zoomToFit).not.toHaveBeenCalled()
+    expect(viewport.resizeListeners).toHaveLength(0)
+  })
+
+  test('moves an open document to a layer, and leaves it alone when opened plainly', async () => {
+    const { first, second, layer } = twoPages()
+    const viewport = setupViewportGlobals({ width: 0, height: 0 })
+    createTab()
+    const store = await openFileInNewTab(new File(['fig'], 'refocus.fig'), {
+      skipPresentationWhenHidden: true
+    })
+    store.markCanvasReady()
+    store.setViewportSize(800, 600)
+
+    // Asked for while hidden, before the page's own fit ran: the layer wins.
+    await showOpenDocument(store, layer.id)
+    viewport.resizeTo(800, 600)
+    await flush()
+    expectOnLayer(store, layer.id, second.id)
+
+    // Neither a plain open nor an ID the document lacks moves the view the person left.
+    store.centerOn(0, 0, 1)
+    const { panX, panY, zoom } = store.state
+    for (const node of [undefined, '9:9999', first.id]) {
+      await showOpenDocument(store, node)
+      await flush()
+      expect(store.state).toMatchObject({ panX, panY, zoom, currentPageId: second.id })
+    }
+  })
+
+  test('a plain open drops a layer not shown yet and fits its page', async () => {
+    const { layer } = twoPages()
+    const viewport = setupViewportGlobals({ width: 0, height: 0 })
+    createTab()
+    const store = await openFileInNewTab(new File(['fig'], 'dropped.fig'), {
+      skipPresentationWhenHidden: true,
+      node: layer.id
+    })
+    store.markCanvasReady()
+    store.setViewportSize(800, 600)
+    await showOpenDocument(store)
+    viewport.resizeTo(800, 600)
+    await flush()
+    const center = viewCenter(store)
+    expect(center.x).toBeCloseTo(5450)
+    expect(center.y).toBeCloseTo(450, 0)
   })
 })

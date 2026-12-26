@@ -7,7 +7,8 @@ import type { AppSwitchPageOptions } from '@/app/editor/session/types'
 import { notificationMessages } from '@/app/i18n/notifications'
 import { toast } from '@/app/shell/ui'
 
-function awaitOrSkip<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T | undefined> {
+/** `promise`, or undefined as soon as `signal` aborts. */
+export function awaitOrSkip<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T | undefined> {
   if (!signal) return promise
   if (signal.aborted) return Promise.resolve(undefined)
   return new Promise<T | undefined>((resolve, reject) => {

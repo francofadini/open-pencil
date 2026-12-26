@@ -39,6 +39,8 @@ export interface EmbedderOpenOptions<Document extends EmbeddedDocument> {
    * presentation, so the bridge can bind its keeper, autosave, and embed key immediately.
    */
   onDocumentReady?: (document: Document) => void
+  /** The layer to open the document on, selected and fitted; an ID it lacks is ignored. */
+  node?: string
 }
 
 export interface EmbedderIo<Document extends EmbeddedDocument> {
@@ -49,6 +51,12 @@ export interface EmbedderIo<Document extends EmbeddedDocument> {
   findByKey?: (key: string) => Document | null
   /** Brings the document's tab to the front; without it, a key opened again opens anew. */
   show?: (document: Document) => void
+  /**
+   * Selects and fits the layer `node` of an open document just brought to the front, once the
+   * frame is visible; without a layer, or with one the document lacks, leaves the view as it is
+   * and drops a layer asked for before and not shown yet.
+   */
+  focus?: (document: Document, node: string | undefined) => Promise<void>
   /** An empty document of `kind` called `name`, in a tab of its own; without it, `create` is refused. */
   create?: (
     kind: DocumentKind,
@@ -138,7 +146,7 @@ export function startEmbedderBridge<Document extends EmbeddedDocument>(
     return result
   }
 
-  async function showExistingKeyed(key: string, save: boolean): Promise<boolean> {
+  async function showExistingKeyed(key: string, save: boolean, node?: string): Promise<boolean> {
     if (!io.show) return false
     const waited = await awaitOpening(key)
     if (stopped) return true
@@ -147,6 +155,7 @@ export function startEmbedderBridge<Document extends EmbeddedDocument>(
     if (!documents.has(key)) track(key, existing, save)
     io.show(existing)
     latest = existing
+    await io.focus?.(existing, node)
     return true
   }
 
@@ -186,10 +195,10 @@ export function startEmbedderBridge<Document extends EmbeddedDocument>(
     listener: frame,
     page: frame.parent,
     handlers: {
-      async open({ file, save, key }) {
+      async open({ file, save, key, node }) {
         if (key !== undefined && io.show) {
           for (;;) {
-            if (await showExistingKeyed(key, save)) return {}
+            if (await showExistingKeyed(key, save, node)) return {}
             if (!opening.has(key)) break
           }
         }
@@ -204,6 +213,7 @@ export function startEmbedderBridge<Document extends EmbeddedDocument>(
 
         try {
           const opened = await io.open(file, {
+            node,
             onDocumentReady: (doc) => {
               readyDoc = doc
               if (isClosingKey(key)) return

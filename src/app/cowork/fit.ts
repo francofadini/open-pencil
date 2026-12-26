@@ -1,4 +1,8 @@
+import { isEqual } from 'es-toolkit'
+
 import type { ViewportInsets } from '@open-pencil/core'
+import { IS_BROWSER } from '@open-pencil/core/constants'
+import { getAxisAlignedWorldBounds } from '@open-pencil/scene-graph/coordinate'
 import type { Rect } from '@open-pencil/scene-graph/primitives'
 
 import { canvasOverlayObstacles } from '@/app/editor/canvas/obstacles'
@@ -31,10 +35,50 @@ export function floatingChrome(obstacles: readonly Rect[], width: number, height
 
 /** Fits the page in what the controls floating over the canvas leave of it. */
 export function zoomToFitClear(store: EditorStore): void {
-  const area = document.querySelector<HTMLElement>('[data-test-id="canvas-area"]')
-  if (area) {
-    const { width, height } = area.getBoundingClientRect()
-    store.setViewportChrome(floatingChrome(canvasOverlayObstacles(area), width, height))
-  }
+  const chrome = canvasChrome()
+  if (chrome) store.setViewportChrome(chrome)
   store.zoomToFit()
+}
+
+/** The room the controls floating over the canvas on screen take; null without a canvas. */
+function canvasChrome(): ViewportInsets | null {
+  if (!IS_BROWSER) return null
+  const area = document.querySelector<HTMLElement>('[data-test-id="canvas-area"]')
+  if (!area) return null
+  const { width, height } = area.getBoundingClientRect()
+  return floatingChrome(canvasOverlayObstacles(area), width, height)
+}
+
+/**
+ * Fits the layer `id` in what the controls floating over the canvas leave of it, again on each
+ * call that finds the canvas resized or more of it covered, as while an embedded frame opens. At
+ * one size the room for controls only grows, so one that comes and goes never moves the view twice.
+ */
+export function layerViewKeeper(store: EditorStore, id: string): () => 'moved' | 'still' | 'gone' {
+  let size = { width: 0, height: 0 }
+  let chrome: ViewportInsets = { top: 0, right: 0, bottom: 0, left: 0 }
+  return () => {
+    const node = store.graph.getNode(id)
+    if (!node) return 'gone'
+    const nextSize = store.getViewportSize()
+    const measured = canvasChrome() ?? store.getViewportChrome()
+    const nextChrome = isEqual(size, nextSize)
+      ? {
+          top: Math.max(chrome.top, measured.top),
+          right: Math.max(chrome.right, measured.right),
+          bottom: Math.max(chrome.bottom, measured.bottom),
+          left: Math.max(chrome.left, measured.left)
+        }
+      : measured
+    if (isEqual(size, nextSize) && isEqual(chrome, nextChrome)) return 'still'
+    size = nextSize
+    chrome = nextChrome
+    const { x, y, width, height } = getAxisAlignedWorldBounds(node, store.graph)
+    // The page's own fits keep the room they had.
+    const pageChrome = store.getViewportChrome()
+    store.setViewportChrome(chrome)
+    store.zoomToBounds(x, y, x + width, y + height)
+    store.setViewportChrome(pageChrome)
+    return 'moved'
+  }
 }

@@ -8,9 +8,10 @@ import { uniq } from 'es-toolkit'
 import * as v from 'valibot'
 
 import { getPageColor } from '@open-pencil/core/figma-api'
+import { hasReadOrderId, pendingFigPageOfNode } from '@open-pencil/core/io/formats/fig'
 import { exportBounds, headlessRenderNodes } from '@open-pencil/core/io/formats/raster'
 import { prepareGraphFonts } from '@open-pencil/core/text'
-import type { CommentThread, SceneGraph } from '@open-pencil/scene-graph'
+import type { CommentThread, SceneGraph, SceneNode } from '@open-pencil/scene-graph'
 import {
   commentPosition,
   commentThreadNumbers,
@@ -25,12 +26,21 @@ import {
   resolveCommentThread,
   writeComments
 } from '@open-pencil/scene-graph/comments'
+import { imageSize } from '@open-pencil/scene-graph/images'
 import { errorMessage } from '@open-pencil/std/errors'
 
-import { loadDocument, loadDocumentPage, writeFigDocument } from '#cli/headless'
+import {
+  loadDocument,
+  loadDocumentPage,
+  measureTextHeadlessly,
+  writeFigDocument
+} from '#cli/headless'
 
-/** The longest side of a drawn page, in pixels. */
+/** The longest side of a drawn page or layer, in pixels. */
 const MAX_SIDE = 4096
+
+/** The most pixels a layer drawn alone takes per canvas unit, however small it is. */
+const MAX_NODE_SCALE = 4
 
 const commentTextSchema = v.pipe(v.string(), v.trim(), v.minLength(1))
 
@@ -55,6 +65,14 @@ const coworkRequestSchema = v.variant('command', [
     width: v.pipe(v.number(), v.minValue(1)),
     output: v.string()
   }),
+  v.object({
+    command: v.literal('renderNode'),
+    file: v.string(),
+    nodeId: v.string(),
+    width: v.pipe(v.number(), v.minValue(1)),
+    height: v.pipe(v.number(), v.minValue(1)),
+    output: v.string()
+  }),
   v.object({ command: v.literal('comments'), file: v.string() }),
   v.object({
     command: v.literal('comment'),
@@ -71,10 +89,10 @@ const envelopeSchema = v.looseObject({ id: v.optional(v.union([v.number(), v.str
 export type CoworkAction = v.InferOutput<typeof coworkActionSchema>
 export type CoworkRequest = v.InferOutput<typeof coworkRequestSchema>
 
-/** A failure the caller can name to the person: the file is missing, broken, or lacks the page or thread. */
+/** A failure the caller can name to the person: the file is missing, broken, or lacks the page, layer, or thread. */
 export class CoworkFailureError extends Error {
   override name = 'CoworkFailureError'
-  constructor(readonly reason: 'not-found' | 'unreadable' | 'no-page' | 'no-thread') {
+  constructor(readonly reason: 'not-found' | 'unreadable' | 'no-page' | 'no-node' | 'no-thread') {
     super(reason)
   }
 }
@@ -153,8 +171,7 @@ async function render(graph: SceneGraph, pageId: string, width: number, output: 
   const page = pageOf(graph, pageId)
   await loadDocumentPage(graph, page.id)
   const ids = [...page.childIds]
-  const fonts = await prepareGraphFonts(graph, ids)
-  const missingFonts = uniq(fonts.issues.map((face) => `${face.family} ${face.name}`.trim()))
+  const missingFonts = await loadFonts(graph, ids)
   const bounds = ids.length > 0 ? exportBounds(graph, ids) : null
   if (!bounds) return { image: null, missingFonts }
   const w = bounds.maxX - bounds.minX
@@ -175,6 +192,60 @@ async function render(graph: SceneGraph, pageId: string, width: number, output: 
     scale,
     missingFonts
   }
+}
+
+/**
+ * The layer `nodeId` and its page, loading only the page the file keeps it on. Pages, the document,
+ * and what an internal page holds are no layers to draw.
+ */
+async function layerOf(graph: SceneGraph, nodeId: string): Promise<[SceneNode, SceneNode]> {
+  const pageId = graph.pageOf(nodeId) ?? (await pendingFigPageOfNode(graph, nodeId))
+  const page = graph.getPages().find((candidate) => candidate.id === pageId)
+  if (!page || page.id === nodeId) throw new CoworkFailureError('no-node')
+  await loadDocumentPage(graph, page.id)
+  const node = graph.getNode(nodeId)
+  if (!node || hasReadOrderId(graph, node)) throw new CoworkFailureError('no-node')
+  return [node, page]
+}
+
+/** The fonts of the layers under `ids`, loaded; answers the ones that could not be. */
+async function loadFonts(graph: SceneGraph, ids: string[]): Promise<string[]> {
+  const fonts = await prepareGraphFonts(graph, ids)
+  return uniq(fonts.issues.map((face) => `${face.family} ${face.name}`.trim()))
+}
+
+/**
+ * Draws one layer alone to a PNG at `output`, as large as fits in `width` by `height`; the image is
+ * null when the layer draws nothing. What it draws outside its box, such as a shadow, is in it.
+ */
+async function renderNode(
+  graph: SceneGraph,
+  nodeId: string,
+  { width, height, output }: { width: number; height: number; output: string }
+) {
+  const [layer, page] = await layerOf(graph, nodeId)
+  const missingFonts = await loadFonts(graph, [layer.id])
+  const node = {
+    id: layer.id,
+    name: layer.name,
+    pageId: page.id,
+    width: layer.width,
+    height: layer.height
+  }
+  // A text counts by its ink, as it does when it is drawn.
+  await measureTextHeadlessly()
+  const bounds = exportBounds(graph, [layer.id])
+  const w = bounds ? bounds.maxX - bounds.minX : 0
+  const h = bounds ? bounds.maxY - bounds.minY : 0
+  if (w <= 0 || h <= 0) return { node, image: null, missingFonts }
+  // A hair under the exact fit, as a side a rounding error over a whole pixel takes another one.
+  const fit = Math.min(Math.floor(width) / w, Math.floor(height) / h, MAX_SIDE / Math.max(w, h))
+  const scale = Math.min(fit * (1 - 1e-9), MAX_NODE_SCALE)
+  const bytes = await headlessRenderNodes(graph, page.id, [layer.id], { scale, format: 'PNG' })
+  const image = bytes ? imageSize(bytes) : null
+  if (!bytes || !image) return { node, image: null, missingFonts }
+  await writeFile(output, bytes)
+  return { node, image: { width: image.width, height: image.height }, missingFonts }
 }
 
 /** Changes the comments as `action` says and writes the whole document to `output`. */
@@ -222,6 +293,8 @@ export async function runCoworkRequest(request: CoworkRequest): Promise<unknown>
       return { pages: graph.getPages().map((page) => ({ id: page.id, name: page.name })) }
     case 'render':
       return render(graph, request.pageId, request.width, request.output)
+    case 'renderNode':
+      return renderNode(graph, request.nodeId, request)
     case 'comments':
       return { comments: await threadsOf(graph) }
     default: {

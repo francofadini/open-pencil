@@ -38,9 +38,16 @@ export const frameMethods = {
    * menu, the keyboard, autosave, or before closing, asks the page's `save` to keep the file.
    * With a `key` the frame already has open, it shows that document instead; an empty `file` with
    * a key it does not have is refused with `DOCUMENT_NOT_OPEN`, so the page sends the real file.
+   * With `node`, a layer's ID, the frame then shows that layer's page with the layer selected and
+   * fitted in the canvas, as soon as the frame is visible; an ID the document lacks is ignored.
    */
   open: {
-    params: v.object({ file: fileSchema, save: v.optional(v.boolean(), false), key: keySchema }),
+    params: v.object({
+      file: fileSchema,
+      save: v.optional(v.boolean(), false),
+      key: keySchema,
+      node: v.optional(v.string())
+    }),
     result: noResultSchema
   },
   /** The open document as a `.fig` file, which the frame then counts as saved, as a download. */

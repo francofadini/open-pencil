@@ -1,5 +1,4 @@
 import { createEventHook } from '@vueuse/core'
-import { onScopeDispose } from 'vue'
 
 import type { SceneGraph } from '@open-pencil/scene-graph'
 import { errorMessage, isAbortError } from '@open-pencil/std/errors'
@@ -9,6 +8,21 @@ import { applyImportedDocument } from '@/app/document/io/imported-document'
 import type { EditorPreparationHandle as DocumentLoadSession } from '@/app/editor/preparation/types'
 import type { EditorStore } from '@/app/editor/session'
 import { rememberedDocumentView } from '@/app/recent-files'
+import {
+  findSavedLayer,
+  isLayerOnScreen,
+  keepLayerInView,
+  presentLayer,
+  type PlacedLayer
+} from '@/app/tabs/open/layer'
+import {
+  beginViewPlacement,
+  cancelViewPlacement,
+  isViewportHidden,
+  linkAbortSignals,
+  sizedViewKeeper,
+  watchViewportHidden
+} from '@/app/tabs/open/view-placement'
 import {
   activeTab,
   createTab,
@@ -20,54 +34,6 @@ import {
   type Tab
 } from '@/app/tabs/state'
 
-/** Whether the editor window has no visible area (hidden tab or zero-sized embedded frame). */
-export function isViewportHidden(): boolean {
-  const win = globalThis.window
-  if (!win) return false
-  if (win.innerWidth === 0 || win.innerHeight === 0) return true
-  return globalThis.document?.visibilityState === 'hidden'
-}
-
-function watchViewportHidden(onHidden: () => void): () => void {
-  const win = globalThis.window
-  if (!win) return () => undefined
-  const check = () => {
-    if (isViewportHidden()) onHidden()
-  }
-  const hasWindowListeners = typeof win.addEventListener === 'function'
-  const doc = globalThis.document
-  const hasDocListeners = typeof doc?.addEventListener === 'function'
-  if (hasWindowListeners) win.addEventListener('resize', check)
-  if (hasDocListeners) doc.addEventListener('visibilitychange', check)
-  return () => {
-    if (hasWindowListeners) win.removeEventListener('resize', check)
-    if (hasDocListeners) doc.removeEventListener('visibilitychange', check)
-  }
-}
-
-function linkAbortSignals(
-  a?: AbortSignal,
-  b?: AbortSignal
-): { signal?: AbortSignal; dispose: () => void } {
-  if (!a) return { signal: b, dispose: () => undefined }
-  if (!b) return { signal: a, dispose: () => undefined }
-  const controller = new AbortController()
-  const onAbort = () => controller.abort(a.aborted ? a.reason : b.reason)
-  if (a.aborted || b.aborted) {
-    onAbort()
-    return { signal: controller.signal, dispose: () => undefined }
-  }
-  a.addEventListener('abort', onAbort, { once: true })
-  b.addEventListener('abort', onAbort, { once: true })
-  return {
-    signal: controller.signal,
-    dispose: () => {
-      a.removeEventListener('abort', onAbort)
-      b.removeEventListener('abort', onAbort)
-    }
-  }
-}
-
 export interface ShowImportedGraphOptions {
   /**
    * Skips waiting for a visible painted frame when the viewport is hidden or zero-sized (or
@@ -75,6 +41,11 @@ export interface ShowImportedGraphOptions {
    * immediately, and viewport fitting runs once the canvas is ready.
    */
   skipPresentationWhenHidden?: boolean
+  /**
+   * The layer to open on: its page is shown with the layer selected and fitted in the canvas. An
+   * ID the document lacks is ignored.
+   */
+  node?: string
 }
 
 /**
@@ -148,107 +119,6 @@ const documentShown = createEventHook<EditorStore>()
  * person does.
  */
 export const onTabDocumentShown = documentShown.on
-function awaitWithAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise<T | undefined> {
-  if (signal.aborted) return Promise.resolve(undefined)
-  return new Promise<T | undefined>((resolve, reject) => {
-    const onAbort = () => resolve(undefined)
-    signal.addEventListener('abort', onAbort, { once: true })
-    void promise
-      .then((value) => {
-        signal.removeEventListener('abort', onAbort)
-        resolve(value)
-        return undefined
-      })
-      .catch((error: unknown) => {
-        signal.removeEventListener('abort', onAbort)
-        if (signal.aborted) resolve(undefined)
-        else reject(error)
-      })
-  })
-}
-
-function waitForVisibleViewport(signal: AbortSignal, isCancelled: () => boolean): Promise<boolean> {
-  if (signal.aborted || isCancelled()) return Promise.resolve(false)
-  if (!isViewportHidden()) return Promise.resolve(true)
-  const win = globalThis.window
-  if (!win) return Promise.resolve(true)
-
-  const doc = globalThis.document
-  const hasWindowListeners = typeof win.addEventListener === 'function'
-  const hasDocListeners = typeof doc?.addEventListener === 'function'
-  if (!hasWindowListeners && !hasDocListeners) return Promise.resolve(false)
-
-  return new Promise((resolve) => {
-    const finish = (visible: boolean) => {
-      if (hasWindowListeners) win.removeEventListener('resize', check)
-      if (hasDocListeners) doc.removeEventListener('visibilitychange', check)
-      signal.removeEventListener('abort', onAbort)
-      resolve(visible)
-    }
-
-    const onAbort = () => finish(false)
-    const check = () => {
-      if (signal.aborted || isCancelled()) {
-        finish(false)
-        return
-      }
-      if (!isViewportHidden()) finish(true)
-    }
-
-    signal.addEventListener('abort', onAbort, { once: true })
-    if (hasWindowListeners) win.addEventListener('resize', check)
-    if (hasDocListeners) doc.addEventListener('visibilitychange', check)
-    check()
-  })
-}
-
-/**
- * Waits until the canvas is ready and the viewport is actually visible (non-zero size and not
- * hidden), then places the view on the next shown frame unless the tab was closed or replaced.
- */
-function scheduleDeferredViewPlacement(
-  store: EditorStore,
-  remembered: ReturnType<typeof rememberedDocumentView>
-): void {
-  if (getTabForStore(store) === undefined) return
-  const controller = new AbortController()
-  const registered = store.runInScope(() => {
-    onScopeDispose(() => controller.abort())
-    return true
-  })
-  if (!registered) return
-
-  const { off: stopReplaced } = onTabDocumentReplaced((replaced) => {
-    if (replaced === store) controller.abort()
-  })
-
-  const isClosed = () => getTabForStore(store) === undefined
-  const run = async () => {
-    try {
-      await awaitWithAbort(store.canvasReady, controller.signal)
-      while (!controller.signal.aborted && !isClosed()) {
-        const visible = await waitForVisibleViewport(controller.signal, isClosed)
-        if (!visible || controller.signal.aborted || isClosed()) return
-        await nextShownFrame({ signal: controller.signal })
-        if (controller.signal.aborted || isClosed()) return
-        if (isViewportHidden()) continue
-        if (remembered) {
-          store.centerOn(remembered.center.x, remembered.center.y, remembered.zoom)
-        } else {
-          store.zoomToFit()
-        }
-        return
-      }
-    } catch (error) {
-      if (!controller.signal.aborted && !isAbortError(error)) {
-        console.warn('[Tabs] Deferred viewport placement failed', error)
-      }
-    } finally {
-      stopReplaced()
-    }
-  }
-  void run()
-}
 
 async function placePageView(
   store: EditorStore,
@@ -263,10 +133,47 @@ async function placePageView(
   }
 }
 
+/**
+ * Keeps the view on the layer the document opened on while the editor takes its size, or places
+ * the view an editor still `hidden` could not.
+ */
+function placeInitialView(
+  store: EditorStore,
+  layer: PlacedLayer | null,
+  remembered: ReturnType<typeof rememberedDocumentView>,
+  hidden: boolean
+): void {
+  const onLayer = layer !== null && isLayerOnScreen(store, layer)
+  if (!onLayer && !hidden) return
+  const placement = beginViewPlacement(store)
+  placement.unplaced = hidden
+  if (onLayer) {
+    keepLayerInView(store, layer, placement)
+    return
+  }
+  placement.keepPlaced(
+    sizedViewKeeper(store, () => {
+      if (remembered) store.centerOn(remembered.center.x, remembered.center.y, remembered.zoom)
+      else store.zoomToFit()
+    })
+  )
+}
+
+/** The page a document opens on: its `layer`'s, the one it was left on, or its first. */
+function initialPageId(
+  store: EditorStore,
+  layer: PlacedLayer | null,
+  remembered: ReturnType<typeof rememberedDocumentView>
+): string {
+  return (
+    layer?.pageId ?? remembered?.pageId ?? store.graph.getPages().at(0)?.id ?? store.graph.rootId
+  )
+}
+
 async function openInitialPage(
   store: EditorStore,
   load: DocumentLoadSession | undefined,
-  skipPresentationWhenHidden: boolean
+  { skipPresentationWhenHidden = false, node }: ShowImportedGraphOptions
 ): Promise<void> {
   const hideAbort = skipPresentationWhenHidden ? new AbortController() : undefined
   const stopWatchingHidden = hideAbort ? watchViewportHidden(() => hideAbort.abort()) : undefined
@@ -276,18 +183,23 @@ async function openInitialPage(
     if (hideAbort && isViewportHidden()) hideAbort.abort()
     // A document opens where it was left; a new one on its first page, fitted.
     const remembered = rememberedDocumentView(store)
-    const firstPageId = store.graph.getPages()[0]?.id ?? store.graph.rootId
-    const pageId = remembered?.pageId ?? firstPageId
+    const layer = node === undefined ? null : await findSavedLayer(store, node)
+    load?.signal.throwIfAborted()
+    const pageId = initialPageId(store, layer, remembered)
     load?.update({ phase: 'populating-page', detail: store.graph.getNode(pageId)?.name ?? null })
     // The view is placed before the first frame counts as shown, so the loader gives way to the
     // page drawn where it opens rather than one that then moves and fills in.
     await store.switchPage(pageId, {
       preparation: load,
       skipPresentationSignal: hideAbort?.signal,
-      beforePresentation: () => placePageView(store, remembered, presentationSignal.signal)
+      beforePresentation: () =>
+        layer && isLayerOnScreen(store, layer)
+          ? presentLayer(store, layer, presentationSignal.signal)
+          : placePageView(store, remembered, presentationSignal.signal)
     })
     load?.signal.throwIfAborted()
-    if (hideAbort?.signal.aborted) scheduleDeferredViewPlacement(store, remembered)
+    const hidden = hideAbort?.signal.aborted === true
+    if (layer || hidden) placeInitialView(store, layer, remembered, hidden)
   } finally {
     stopWatchingHidden?.()
     presentationSignal.dispose()
@@ -299,17 +211,18 @@ export async function showImportedGraph(
   graph: SceneGraph,
   prepare?: () => void | Promise<void>,
   load?: DocumentLoadSession,
-  { skipPresentationWhenHidden = false }: ShowImportedGraphOptions = {}
+  options: ShowImportedGraphOptions = {}
 ): Promise<void> {
   load?.update({ phase: 'materializing', detail: store.state.documentName })
   // The page this tab will show is prepared by switchPage below. Preparing the first page in a
   // staging editor would load its fonts twice, and an inactive Cover page stays lazy until used.
   await applyImportedDocument(store, graph, load, { prepare: false })
+  cancelViewPlacement(store)
   void documentReplaced.trigger(store)
   load?.signal.throwIfAborted()
   await prepare?.()
   try {
-    await openInitialPage(store, load, skipPresentationWhenHidden)
+    await openInitialPage(store, load, options)
   } catch (error) {
     // The document and its source are already in the tab. The new page switch now presents it.
     if (load?.supersededBy !== 'page-switch' || !isAbortError(error)) throw error

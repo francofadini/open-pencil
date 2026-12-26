@@ -17,11 +17,11 @@ import { refreshOpenedFigCover, watchOpenedFigCover } from '@/app/tabs/open/cove
 import { findTabByFileIdentity } from '@/app/tabs/open/identity'
 import {
   failPreparation,
-  isViewportHidden,
   releaseOpeningTab,
   reusableTabStore,
   showImportedGraph
 } from '@/app/tabs/open/show'
+import { isViewportHidden } from '@/app/tabs/open/view-placement'
 import { getTabForStore, getTabsSnapshot, switchTab } from '@/app/tabs/state'
 
 const io = new IORegistry(BUILTIN_IO_FORMATS)
@@ -88,6 +88,8 @@ export interface OpenInTabOptions {
    * becomes so mid-open).
    */
   skipPresentationWhenHidden?: boolean
+  /** The layer to open the document on; an ID it lacks is ignored, as in a DOM import. */
+  node?: string
 }
 
 /**
@@ -102,7 +104,8 @@ export async function openFileInNewTab(
     webPage,
     signal,
     onDocumentReady,
-    skipPresentationWhenHidden
+    skipPresentationWhenHidden,
+    node
   }: OpenInTabOptions = {}
 ): Promise<EditorStore> {
   const domImport = webPage !== undefined || isDOMImportFile(file)
@@ -179,7 +182,7 @@ export async function openFileInNewTab(
         await onDocumentReady?.(store)
       },
       load,
-      { skipPresentationWhenHidden }
+      { skipPresentationWhenHidden, node }
     )
     if (isFig && path) refreshOpenedFigCover(path, store)
     signal?.throwIfAborted()

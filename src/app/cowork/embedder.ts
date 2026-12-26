@@ -20,6 +20,7 @@ import {
   openFileInNewTab,
   switchTab
 } from '@/app/tabs'
+import { showOpenDocument } from '@/app/tabs/open/layer'
 
 type Automation = { url: string; token: string; bridge: ReturnType<typeof connectAutomation> }
 
@@ -52,6 +53,7 @@ export function coworkEmbedderIo(): EmbedderIo<EditorStore> {
       withBrandKit(
         await openFileInNewTab(file, {
           onDocumentReady: options?.onDocumentReady,
+          node: options?.node,
           skipPresentationWhenHidden: true
         })
       ),
@@ -63,6 +65,7 @@ export function coworkEmbedderIo(): EmbedderIo<EditorStore> {
       const tab = getTabForStore(store)
       if (tab) switchTab(tab.id)
     },
+    focus: showOpenDocument,
     async create(kind, name, options) {
       // A new document's page is the gray Figma starts a design on, whichever theme cowork shows.
       const graph = createDocumentGraph(kind, 'light')

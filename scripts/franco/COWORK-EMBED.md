@@ -51,7 +51,7 @@ with `{ openpencil: 1, reply: id, result }` or `{ ..., error }`; events are
 | Method | Params | What it does |
 | --- | --- | --- |
 | `connect` | `{}` | Answers once the frame listens. |
-| `open` | `{ file: File, save?: boolean, key?: string }` | Opens the file. With `key` (cowork: the project-relative path, e.g. `.canvas/flyer.fig`) the document gets its own hidden tab; opening a key already open only shows it (the file is not read again), so the page may send an empty `File` then; an empty file for a key the frame does not have open (after a reload, say) is refused with the error `not-open` (`DOCUMENT_NOT_OPEN`, the `EmbedRequestError`'s `message`): send the real file. With `save`, its saves go to the page's `save`, and keyed documents autosave about 3 s after the last edit. |
+| `open` | `{ file: File, save?: boolean, key?: string, node?: string }` | Opens the file. With `key` (cowork: the project-relative path, e.g. `.canvas/flyer.fig`) the document gets its own hidden tab; opening a key already open only shows it (the file is not read again), so the page may send an empty `File` then; an empty file for a key the frame does not have open (after a reload, say) is refused with the error `not-open` (`DOCUMENT_NOT_OPEN`, the `EmbedRequestError`'s `message`): send the real file. With `save`, its saves go to the page's `save`, and keyed documents autosave about 3 s after the last edit. `node` is a layer to show ([Opening on a layer](#opening-on-a-layer)). |
 | `create` | `{ kind: 'design' \| 'board' \| 'slides', name: string, key?: string }` | A blank document of that kind called `name`, kept by the page; the frame calls `save` with its first file at once. A key already open is only shown. |
 | `close` | `{ key: string }` | Closes that document's tab without saving. |
 | `export` | `{}` | Answers `{ file }`: the last opened or shown document as `.fig`. |
@@ -70,6 +70,27 @@ with `{ openpencil: 1, reply: id, result }` or `{ ..., error }`; events are
 | event `opened` | `{ name: string, key?: string }` | A document is shown. |
 | event `edited` | `{ edited: boolean, key?: string }` | That document has, or no longer has, unsaved edits. |
 | event `openBrandKit` | `{}` | The person clicked "Open the Brand Kit" in the Brand Kit tab. |
+
+### Opening on a layer
+
+`open` with `node`, a layer's id such as `481823245:138`, switches to the page that layer is on,
+selects it, and fits it in the canvas clear of the controls floating over it. It works for a file
+opened now and for a key already open (with an empty `File` too), in the panel and with
+`layout=phone`, and changes nothing in the file: no `edited` event, no `save`.
+
+- Call it whenever, also while the frame is hidden or has no size: `open` answers once the page is
+  loaded and the layer selected, and the view lands when the frame is shown. While the frame is
+  still growing, as a panel sliding open, the layer is fitted again, until its size has been still
+  for about half a second or the person clicks, scrolls, or types.
+- An id the document lacks, a page's id, or a layer on an internal page is ignored: the document
+  opens as without `node`.
+- `node` counts for that call only. A later `open` of the key without it leaves the view as the
+  person has it. If the frame was never shown in between, that plain `open` also drops the layer
+  still waiting (it stays selected, on its page, and the whole page is fitted instead), so do not
+  follow an `open` with `node` with a plain one for the same click.
+- A layer inside a component's instance has an id only while the document stays open in this frame
+  (`0:…`, given as pages load), so it is ignored when the file is opened anew: name the instance or
+  a frame around it.
 
 ### In cowork's phone app
 
@@ -186,7 +207,7 @@ editor and send it a tool call with that document's `id`:
 `ELECTRON_RUN_AS_NODE=1 <electron> bridge/openpencil-headless.mjs` (or Node 22 or later) reads one
 JSON request per line on stdin and writes one answer per line on stdout, in order, until stdin
 closes: `{ "id", "ok": true, "result" }`, or `{ "id", "ok": false, "reason", "message" }` with
-`reason` one of `not-found`, `unreadable`, `no-page`, `no-thread`. It keeps the last document it
+`reason` one of `not-found`, `unreadable`, `no-page`, `no-node`, `no-thread`. It keeps the last document it
 read while its file is unchanged. Fonts are the machine's, then Google Fonts and Fontsource as the
 editor loads them; text in a font it cannot get is drawn in a stand-in.
 
@@ -194,5 +215,6 @@ editor loads them; text in a font it cannot get is drawn in a stand-in.
 | --- | --- | --- |
 | `pages` | `file` | `{ pages: [{ id, name }] }` |
 | `render` | `file, pageId, width, output` | Writes the page as a JPG `width` pixels wide (longest side at most 4096) to `output`: `{ image: { width, height }, bounds: { x, y, width, height }, scale, missingFonts }`, `bounds` in canvas units, so an image point is `bounds.x + px / scale`; `{ image: null, missingFonts }` when the page draws nothing. |
+| `renderNode` | `file, nodeId, width, height, output` | Writes that layer alone, on any page and however nested, as a PNG as large as fits in `width` by `height` (at most 4 pixels per canvas unit, longest side at most 4096) to `output`, transparent outside the layer: `{ node: { id, name, pageId, width, height }, image: { width, height }, missingFonts }`, `node`'s size in canvas units. The image also holds what the layer draws outside its box, such as a shadow, and only what the frames around it do not clip. `image` is null, with nothing written, when the layer draws nothing (hidden, say). `no-node` when the document has no such layer, or the id is a page's, the document's, on an internal page, or of a layer inside an instance (the file keeps no id for those). |
 | `comments` | `file` | `{ comments }`: each thread not deleted, `{ id, number, pageId, x, y, author, text, createdAt, resolved, replies: [{ id, author, text, createdAt }] }`, `x, y` where its pin is now. |
 | `comment` | `file, output, author, action` | Writes the document with the change to `output` (the caller replaces the file): `{ threadId, comments }`. `action` is `{ type: 'add', pageId, x, y, text }` (pinned on the layer under the point, as the Comment tool does), `{ type: 'reply', threadId, text }`, or `{ type: 'resolve', threadId, resolved }`. Comments carry `author` as a person's. |

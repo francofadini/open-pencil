@@ -1,21 +1,22 @@
 import { describe, expect, test } from 'bun:test'
 
-import { reactive, ref, type Ref } from 'vue'
+import { ref, type Ref } from 'vue'
 
 import { connectOpenPencil, DOCUMENT_NOT_OPEN } from '@open-pencil/embed'
 import { createDeferred } from '@open-pencil/std/async'
 import { FakeWindow, pair, settle } from '@open-pencil/test-support/embed/windows'
 
 import { embedKeyOf, setEmbedKey } from '@/app/document/io/embed-keys'
-import {
-  startEmbedderBridge,
-  type EmbeddedDocument,
-  type EmbedderIo
-} from '@/app/document/io/embedder'
+import { startEmbedderBridge, type EmbeddedDocument } from '@/app/document/io/embedder'
 import type { DocumentKeeper } from '@/app/document/io/types'
 
-const PAGE = 'https://host.example'
-const APP = 'https://design.example'
+import {
+  APP,
+  connectBridge,
+  makeStubDocument,
+  PAGE,
+  tabStateIo
+} from '#tests/helpers/document/embedder'
 
 async function harness({
   tabOpen = true,
@@ -176,52 +177,8 @@ async function tabsHarness() {
   return { page, kept, open, shown }
 }
 
-function makeStubDocument(
-  name: string,
-  overrides: Partial<EmbeddedDocument> = {}
-): EmbeddedDocument {
-  return {
-    state: reactive({ documentName: name, documentKind: 'design', autosaveEnabled: false }),
-    hasUnsavedChanges: () => false,
-    saveFigFile: async () => true,
-    saveFigFileCopy: async () => true,
-    setKeptDocumentSource: () => undefined,
-    ...overrides
-  }
-}
-
 const unusedOpen = async (): Promise<EmbeddedDocument> => {
   throw new Error('unused')
-}
-
-function tabStateIo(openTabs: Set<EmbeddedDocument>, shown?: EmbeddedDocument[]) {
-  return {
-    isOpen: (doc: EmbeddedDocument) => openTabs.has(doc),
-    show: (doc: EmbeddedDocument) => {
-      shown?.push(doc)
-    },
-    close: async (doc: EmbeddedDocument) => {
-      openTabs.delete(doc)
-    }
-  }
-}
-
-async function connectBridge<Document extends EmbeddedDocument>(
-  io: EmbedderIo<Document>,
-  save: (request: {
-    file: File
-    key?: string
-  }) => Record<string, never> | Promise<Record<string, never>> = () => ({})
-) {
-  const pageWindow = new FakeWindow(PAGE)
-  const appWindow = new FakeWindow(APP)
-  const { toPage, toFrame } = pair(pageWindow, appWindow)
-  const connecting = connectOpenPencil(
-    { contentWindow: toFrame, src: `${APP}/?embedder=${PAGE}` },
-    { listener: pageWindow, save }
-  )
-  startEmbedderBridge(PAGE, Object.assign(appWindow, { parent: toPage }), io)
-  return connecting
 }
 
 describe('documents the page keeps by key', () => {
@@ -257,6 +214,35 @@ describe('documents the page keeps by key', () => {
     ).rejects.toThrow(DOCUMENT_NOT_OPEN)
     await page.open(new File(['a'], 'flyer.fig'), { save: true, key: '.canvas/flyer.fig' })
     expect(open.size).toBe(2)
+  })
+
+  test('hands the layer to show to a new document, and to one already open', async () => {
+    const openTabs = new Set<EmbeddedDocument>()
+    const openedOn: Array<string | undefined> = []
+    const focused: Array<string | undefined> = []
+    const page = await connectBridge({
+      open: async (file, options) => {
+        openedOn.push(options?.node)
+        const doc = makeStubDocument(file.name)
+        openTabs.add(doc)
+        options?.onDocumentReady?.(doc)
+        return doc
+      },
+      focus: async (_document, node) => {
+        focused.push(node)
+      },
+      ...tabStateIo(openTabs)
+    })
+    const key = '.canvas/flyer.fig'
+
+    await page.open(new File(['a'], 'flyer.fig'), { save: true, key, node: '12:3' })
+    expect([openedOn, focused]).toEqual([['12:3'], []])
+
+    await page.open(new File([], 'flyer.fig'), { save: true, key, node: '12:4' })
+    // A plain open says so, for the frame to drop a layer it has not shown yet.
+    await page.open(new File([], 'flyer.fig'), { save: true, key })
+    expect(openedOn).toEqual(['12:3'])
+    expect(focused).toEqual(['12:4', undefined])
   })
 
   test('binds keeper, autosave, and embedKey in onDocumentReady before open finishes', async () => {
