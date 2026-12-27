@@ -44,9 +44,14 @@ export function toolbarChrome(side: ToolbarSide | null): ViewportInsets {
  * Keeps the canvas clear of the toolbar while the caller is mounted: zoom to fit and a page's
  * first view leave room at its edge, and overlays, which avoid its box as of the last render,
  * redraw once it moves. Without the toolbar, as in a preview, nothing floats over the canvas.
+ * `room` stands in for what the toolbar takes when a host places it itself.
  */
-export function useToolbarCanvasRoom(store: EditorStore, dock: MaybeRefOrGetter<ToolbarDock>) {
-  watchEffect(() => store.setViewportChrome(toolbarChrome(toValue(dock).side)))
+export function useToolbarCanvasRoom(
+  store: EditorStore,
+  dock: MaybeRefOrGetter<ToolbarDock>,
+  room?: ViewportInsets
+) {
+  watchEffect(() => store.setViewportChrome(room ?? toolbarChrome(toValue(dock).side)))
   onScopeDispose(() => store.setViewportChrome(toolbarChrome(null)))
   watch(
     () => toValue(dock),

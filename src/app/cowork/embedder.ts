@@ -1,12 +1,14 @@
 import { createDocumentGraph } from '@open-pencil/core'
-import { NOTHING_TO_EXPORT } from '@open-pencil/embed'
+import { NOTHING_TO_EXPORT, PAGE_NOT_FOUND } from '@open-pencil/embed'
 
 import { connectAutomation } from '@/app/automation/bridge/server'
 import { applyCoworkAppearance } from '@/app/cowork/appearance'
 import { enableBrandKit, onBrandKitFileAsked, publishBrandKit } from '@/app/cowork/brand-kit'
+import { coworkChatDock } from '@/app/cowork/dock'
 import { coworkExportFile } from '@/app/cowork/export'
 import { coworkPersonName } from '@/app/cowork/identity'
-import { localizedPageName } from '@/app/cowork/pages'
+import { coworkPagesOf, localizedPageName, showCoworkPage } from '@/app/cowork/pages'
+import { reloadCoworkDocument } from '@/app/cowork/reload'
 import { fitPageToViewport } from '@/app/document/io/browser'
 import { embedKeyOf } from '@/app/document/io/embed-keys'
 import type { EmbedderIo } from '@/app/document/io/embedder'
@@ -39,6 +41,12 @@ async function withBrandKit(store: EditorStore): Promise<EditorStore> {
   return store
 }
 
+/** Shows a page the app picked from the `pages` it was told. */
+async function showPage({ id }: { id: string }) {
+  if (!(await showCoworkPage(getActiveStore(), id))) throw new Error(PAGE_NOT_FOUND)
+  return {}
+}
+
 /**
  * How the editor answers cowork: each design cowork names is a tab of its own, which the hidden
  * tab strip never shows. An agent session keeps working on the design it last worked on (at first
@@ -66,6 +74,8 @@ export function coworkEmbedderIo(): EmbedderIo<EditorStore> {
       if (tab) switchTab(tab.id)
     },
     focus: showOpenDocument,
+    reload: coworkChatDock ? reloadCoworkDocument : undefined,
+    pagesOf: coworkChatDock ? coworkPagesOf : undefined,
     async create(kind, name, options) {
       // A new document's page is the gray Figma starts a design on, whichever theme cowork shows.
       const graph = createDocumentGraph(kind, 'light')
@@ -111,7 +121,9 @@ export function coworkEmbedderIo(): EmbedderIo<EditorStore> {
         const file = await coworkExportFile(getActiveStore(), format)
         if (!file) throw new Error(NOTHING_TO_EXPORT)
         return { file }
-      }
+      },
+      // Only the app that draws the chat below lists the pages itself.
+      showPage: coworkChatDock ? showPage : undefined
     },
     onOpenBrandKit: onBrandKitFileAsked
   }

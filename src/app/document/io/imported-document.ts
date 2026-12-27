@@ -8,10 +8,12 @@ export async function applyImportedDocument(
   editor: Editor,
   imported: SceneGraph,
   load?: DocumentLoadSession,
-  { prepare = true }: { prepare?: boolean } = {}
+  { prepare = true, showPage }: { prepare?: boolean; showPage?: string } = {}
 ) {
-  const firstPage = imported.getPages()[0] as SceneNode | undefined
-  const pageId = firstPage?.id ?? imported.rootId
+  // `showPage` is the page to open on where the document has it; else it opens on its first.
+  const pages = imported.getPages()
+  const shownPage: SceneNode | undefined = pages.find((page) => page.id === showPage) ?? pages.at(0)
+  const pageId = shownPage?.id ?? imported.rootId
   if (prepare) {
     const stagingEditor = createEditor({
       graph: imported,
@@ -19,7 +21,7 @@ export async function applyImportedDocument(
       skipInitialGraphSetup: true
     })
     try {
-      load?.update({ phase: 'populating-page', detail: firstPage?.name ?? null })
+      load?.update({ phase: 'populating-page', detail: shownPage?.name ?? null })
       const prepared = await stagingEditor.preparePage(pageId, {
         signal: load?.signal,
         onProgress: (progress) => load?.update(progress)
@@ -37,7 +39,7 @@ export async function applyImportedDocument(
   // tab never returns to that graph, and a large document does not fit in a page twice.
   const outgoing = editor.graph
   try {
-    editor.replaceGraph(imported)
+    editor.replaceGraph(imported, pageId)
   } finally {
     if (editor.graph !== outgoing) editor.releaseGraphResources(outgoing)
   }

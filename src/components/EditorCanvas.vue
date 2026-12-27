@@ -32,6 +32,8 @@ import { useViewportKind } from '@open-pencil/vue/editor/viewport-kind'
 import { autoLayoutValueAnchor, type AutoLayoutValueField } from '@open-pencil/vue/shared/input'
 
 import { useAIChat } from '@/app/ai/chat/use'
+import { coworkChatDock, isDockedReload } from '@/app/cowork/dock'
+import { resizeDockedCanvas } from '@/app/cowork/docked-view'
 import { coworkProfile, trackCoworkCanvas } from '@/app/cowork/profile'
 import { useEditorStore } from '@/app/editor/active-store'
 import { useCanvasCollaborationAwareness } from '@/app/editor/canvas/collaboration-awareness'
@@ -89,7 +91,9 @@ const paneView = computed(() => (paneId ? store.getPaneRenderState(paneId) : sto
 const paneProfile = computed(() => resolveEditorProfile(paneView.value))
 const onViewportResize = (width: number, height: number) => {
   if (paneId) store.resizePane(paneId, width, height)
-  if (isActivePane.value) store.setViewportSize(width, height)
+  if (!isActivePane.value) return
+  if (coworkChatDock) resizeDockedCanvas(store, width, height)
+  else store.setViewportSize(width, height)
 }
 // The layout moved the canvas on screen: pan the other way so the drawing stays where it was.
 const onViewportMove = (dx: number, dy: number) =>
@@ -315,6 +319,12 @@ const minimapShown = computed(
     (paneProfile.value.minimap || coworkProfile)
 )
 
+/** What the loading screen over the canvas tells of; null while the canvas stays in view. */
+const loading = computed(() => {
+  const { preparation } = store.state
+  return preparation?.kind === 'font-retry' || isDockedReload(store.state) ? null : preparation
+})
+
 const eyedropperLoupe = useEyedropperLoupe(store, canvasRef, () => isActivePane.value)
 
 // The eyedropper's loupe stands in for the cursor while it shows.
@@ -426,10 +436,7 @@ const cursor = computed(() =>
         />
         <CommentsLayer v-if="isActivePane" :canvas-el="canvasRef" :drawn="drawnView" />
         <CanvasMinimap v-if="minimapShown" :view="paneView" :area="area" />
-        <PreparationOverlay
-          v-if="store.state.preparation && store.state.preparation.kind !== 'font-retry'"
-          :preparation="store.state.preparation"
-        />
+        <PreparationOverlay v-if="loading" :preparation="loading" />
       </div>
     </AppContextMenuTrigger>
 

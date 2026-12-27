@@ -11,6 +11,8 @@ import { PAGE_DEFAULT_BACKGROUNDS } from '@open-pencil/core/constants'
 import { forceDesktopLayout } from '@open-pencil/vue/editor/viewport-kind'
 
 import { applyCoworkLocale } from '@/app/cowork/appearance'
+import { COWORK_DOCK_ROOM, coworkChatDock } from '@/app/cowork/dock'
+import { followDockedView } from '@/app/cowork/docked-view'
 import { coworkVisibleArea } from '@/app/cowork/keyboard'
 import { appRuntimeConfig } from '@/app/runtime/config'
 import { resolvedAppTheme } from '@/app/shell/theme'
@@ -96,8 +98,12 @@ function trackVisibleHeight(): void {
   const visible = window.visualViewport
   if (!visible) return
   const update = () => {
-    document.documentElement.style.setProperty('--cowork-visible-height', `${visible.height}px`)
-    coworkVisibleArea.value = { top: visible.offsetTop, bottom: visible.offsetTop + visible.height }
+    const top = visible.offsetTop
+    let { height } = visible
+    // The docked toolbar and the chat's pill beside it cover the bottom while no keyboard does.
+    if (coworkChatDock) height = Math.min(height, window.innerHeight - COWORK_DOCK_ROOM - top)
+    document.documentElement.style.setProperty('--cowork-visible-height', `${height}px`)
+    coworkVisibleArea.value = { top, bottom: top + height }
   }
   update()
   useEventListener(visible, 'resize', update)
@@ -120,6 +126,7 @@ export function startCoworkProfile(): void {
     () => activeTab.value?.store,
     (store) => {
       if (!store) return
+      if (coworkChatDock) followDockedView(store)
       if (store.state.hostRestrictions.tools !== COWORK_TOOLS) {
         store.setHostRestrictions({ tools: COWORK_TOOLS })
       }

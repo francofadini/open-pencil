@@ -192,6 +192,27 @@ describe('setViewportSize', () => {
   })
 })
 
+describe('viewportFitted', () => {
+  test('tells where zoom to fit goes without moving the view', () => {
+    const editor = createEditor({ getViewportSize: () => VIEWPORT })
+    const view = () => {
+      const { panX, panY, zoom } = editor.state
+      return { panX, panY, zoom }
+    }
+    const before = view()
+    const emptyPage = editor.viewportFitted()
+    expect(view()).toEqual(before)
+    editor.zoomToFit()
+    expect(view()).toEqual(emptyPage)
+
+    editor.graph.createNode('FRAME', editor.state.currentPageId, { x: 90, width: 700, height: 80 })
+    const layers = editor.viewportFitted()
+    editor.zoomToFit()
+    expect(view()).toEqual(layers)
+    expect(layers).not.toEqual(emptyPage)
+  })
+})
+
 describe('viewportFollowing', () => {
   // Zoom to selection's insets with the default toolbar chrome leave a 700 × 440 area at (60, 60).
   function follow(bounds: Rect) {

@@ -10,6 +10,8 @@ import { useMessages } from '@open-pencil/vue/i18n'
 
 import { commentPreview } from '@/app/comments/format'
 import { useComments } from '@/app/comments/use'
+import { COWORK_DOCK_ROOM, coworkChatDock } from '@/app/cowork/dock'
+import { dockedViewPlaced, nudgeDockedView, returnNudgedView } from '@/app/cowork/docked-view'
 import { coworkVisibleArea, panToFitCard } from '@/app/cowork/keyboard'
 import { coworkPhone, coworkProfile } from '@/app/cowork/profile'
 import { useActiveEditorStoreRef, useEditorStore } from '@/app/editor/active-store'
@@ -44,6 +46,15 @@ const { canvasEl, drawn = null } = defineProps<{
 const CARD_GAP = 8
 /** Room a card keeps from the edges of what is visible. */
 const CARD_COLLISION_PADDING = 8
+/** Cards also keep clear of the strip cowork's docked toolbar and chat pill take. */
+const cardCollisionPadding = coworkChatDock
+  ? {
+      top: CARD_COLLISION_PADDING,
+      right: CARD_COLLISION_PADDING,
+      bottom: CARD_COLLISION_PADDING + COWORK_DOCK_ROOM,
+      left: CARD_COLLISION_PADDING
+    }
+  : CARD_COLLISION_PADDING
 
 const store = useEditorStore()
 const comments = useComments()
@@ -269,10 +280,19 @@ function keepCardVisible() {
     bottom: Math.min(area.bottom, canvas.bottom)
   }
   const dy = panToFitCard(pin, card.offsetHeight, CARD_GAP, visible, CARD_COLLISION_PADDING)
-  if (Math.abs(dy) >= 1) store.pan(0, dy)
+  if (Math.abs(dy) < 1) return
+  if (coworkChatDock) nudgeDockedView(store, dy)
+  else store.pan(0, dy)
 }
 if (coworkPhone) {
-  watch([cardKey, coworkVisibleArea], ([key]) => key && keepCardVisible(), { flush: 'post' })
+  watch(
+    [cardKey, coworkVisibleArea, dockedViewPlaced],
+    ([key]) => {
+      if (key) keepCardVisible()
+      else if (coworkChatDock) returnNudgedView(store)
+    },
+    { flush: 'post' }
+  )
 }
 
 /**
@@ -369,7 +389,7 @@ function closeCard() {
           :side="coworkPhone ? 'bottom' : 'right'"
           :align="draftAt || coworkPhone ? 'center' : 'start'"
           :side-offset="CARD_GAP"
-          :collision-padding="CARD_COLLISION_PADDING"
+          :collision-padding="cardCollisionPadding"
           :collision-boundary="coworkProfile ? canvasEl : undefined"
           :class="draftAt ? draftCls.content : threadCls.content"
           ref="cardContent"

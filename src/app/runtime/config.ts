@@ -16,10 +16,17 @@ export interface AppRuntimeConfig {
   profile: 'cowork' | null
   /** The phone layout a host asks for when it shows the editor full screen on a phone (`?layout=phone`). */
   layout: 'phone' | null
+  /**
+   * What the host draws over the phone layout's bottom edge: `chat`, cowork's message box and the
+   * pill of its chat (`?dock=chat`, only with `profile=cowork&layout=phone`).
+   */
+  dock: 'chat' | null
 }
 
 export function parseAppRuntimeConfig(search: string): AppRuntimeConfig {
   const params = new URLSearchParams(search)
+  const profile = params.get('profile') === 'cowork' ? 'cowork' : null
+  const layout = params.get('layout') === 'phone' ? 'phone' : null
   return {
     test: params.has('test'),
     navigationBenchmark: params.has('navigation-benchmark'),
@@ -29,8 +36,9 @@ export function parseAppRuntimeConfig(search: string): AppRuntimeConfig {
     showMinimap: !params.has('test') || params.has('minimap'),
     collaborationTransport: params.get('collabTransport') === 'test' ? 'test' : 'default',
     collaborationRelayURL: params.get('collabRelay'),
-    profile: params.get('profile') === 'cowork' ? 'cowork' : null,
-    layout: params.get('layout') === 'phone' ? 'phone' : null
+    profile,
+    layout,
+    dock: profile && layout && params.get('dock') === 'chat' ? 'chat' : null
   }
 }
 

@@ -11,6 +11,7 @@ import { useViewportKind } from '@open-pencil/vue/editor/viewport-kind'
 import { useMessages } from '@open-pencil/vue/i18n'
 
 import { floatingChatOpen, propertiesTab } from '@/app/ai/chat/panel'
+import { coworkChatDock } from '@/app/cowork/dock'
 import {
   coworkPanelHidden,
   coworkPanelSize,
@@ -328,7 +329,8 @@ const { pending: roomPending } = useRoomActions()
       <MobileHud v-if="!coworkProfile" />
       <EditorToolbar />
     </div>
-    <MobileDrawer />
+    <!-- With cowork's chat docked below, the app lists the pages itself. -->
+    <MobileDrawer v-if="!coworkChatDock" />
   </div>
 
   <div v-else :key="'bare-' + tab.id" class="flex flex-1 overflow-hidden">

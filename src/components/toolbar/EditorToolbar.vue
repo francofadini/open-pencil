@@ -4,6 +4,7 @@ import { computed } from 'vue'
 import { useViewportKind } from '@open-pencil/vue/editor/viewport-kind'
 import { ToolbarRoot } from '@open-pencil/vue/primitives/Toolbar'
 
+import { COWORK_DOCK_CORNER, COWORK_DOCK_FIT_ROOM, coworkChatDock } from '@/app/cowork/dock'
 import { coworkProfile, coworkToolbarUI } from '@/app/cowork/profile'
 import { useEditorStore } from '@/app/editor/active-store'
 import { useToolbarCanvasRoom, type ToolbarDock } from '@/app/editor/toolbar/dock'
@@ -25,7 +26,11 @@ const { isMobile } = useViewportKind()
 const { toolLabels, toolShortcuts, items, tools, actions, hiddenActions, customizable } =
   useToolbarContents(store)
 
-useToolbarCanvasRoom(store, () => (isMobile.value ? PHONE_DOCK : appPreferences.value.toolbarDock))
+useToolbarCanvasRoom(
+  store,
+  () => (isMobile.value ? PHONE_DOCK : appPreferences.value.toolbarDock),
+  coworkChatDock ? COWORK_DOCK_FIT_ROOM : undefined
+)
 
 const flyoutMenuCls = useMenuUI({ content: 'min-w-32' })
 const toolbarUI = computed(() => ({
@@ -85,6 +90,7 @@ const toolbarUI = computed(() => ({
         :tool-shortcuts="toolShortcuts"
         :ui="toolbarUI"
         :tools-only="coworkProfile"
+        :corner="coworkChatDock ? COWORK_DOCK_CORNER : undefined"
         @set-tool="toolbar.setTool"
       >
         <template v-if="!coworkProfile" #end>

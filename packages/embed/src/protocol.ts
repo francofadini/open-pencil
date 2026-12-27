@@ -18,6 +18,9 @@ export const DOCUMENT_NOT_OPEN = 'not-open'
 /** The error `exportAs` answers when what it would take, the selection or the page, is empty. */
 export const NOTHING_TO_EXPORT = 'nothing-to-export'
 
+/** The error `showPage` answers for an ID that is no page of the document shown. */
+export const PAGE_NOT_FOUND = 'page-not-found'
+
 /** A request's arguments and the answer it expects. */
 export type MethodSpec = {
   params: v.GenericSchema<unknown, object>
@@ -74,6 +77,8 @@ export const frameMethods = {
     }),
     result: noResultSchema
   },
+  /** Shows the page `id` of the document in front, fitted; refused with `PAGE_NOT_FOUND`. */
+  showPage: { params: v.object({ id: v.string() }), result: noResultSchema },
   /** Closes the document the page opened or created with `key`, without saving it again. */
   close: { params: v.object({ key: v.string() }), result: noResultSchema },
   /**
@@ -148,6 +153,15 @@ export const frameEvents = {
   opened: v.object({ name: v.string(), key: keySchema }),
   /** The open document's edits are, or are no longer, unsaved. */
   edited: v.object({ edited: v.boolean(), key: keySchema }),
+  /**
+   * The pages of the document shown and the one on screen, once it opens and each time either
+   * changes; a frame with a page list of its own does not say it.
+   */
+  pages: v.object({
+    pages: v.array(v.object({ id: v.string(), name: v.string() })),
+    current: v.string(),
+    key: keySchema
+  }),
   /** The person asked to open the Brand Kit's own file, which the page keeps. */
   openBrandKit: v.object({})
 } satisfies EventSpecs

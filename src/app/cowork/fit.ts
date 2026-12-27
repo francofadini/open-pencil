@@ -5,6 +5,8 @@ import { IS_BROWSER } from '@open-pencil/core/constants'
 import { getAxisAlignedWorldBounds } from '@open-pencil/scene-graph/coordinate'
 import type { Rect } from '@open-pencil/scene-graph/primitives'
 
+import { COWORK_DOCK_LAYER_ROOM, coworkChatDock } from '@/app/cowork/dock'
+import { keepFittedOnLayer } from '@/app/cowork/docked-view'
 import { canvasOverlayObstacles } from '@/app/editor/canvas/obstacles'
 import type { EditorStore } from '@/app/editor/session'
 
@@ -42,6 +44,7 @@ export function zoomToFitClear(store: EditorStore): void {
 
 /** The room the controls floating over the canvas on screen take; null without a canvas. */
 function canvasChrome(): ViewportInsets | null {
+  if (coworkChatDock) return COWORK_DOCK_LAYER_ROOM
   if (!IS_BROWSER) return null
   const area = document.querySelector<HTMLElement>('[data-test-id="canvas-area"]')
   if (!area) return null
@@ -79,6 +82,7 @@ export function layerViewKeeper(store: EditorStore, id: string): () => 'moved' |
     store.setViewportChrome(chrome)
     store.zoomToBounds(x, y, x + width, y + height)
     store.setViewportChrome(pageChrome)
+    if (coworkChatDock) keepFittedOnLayer(store, () => layerViewKeeper(store, id)())
     return 'moved'
   }
 }

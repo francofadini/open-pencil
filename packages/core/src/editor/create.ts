@@ -328,7 +328,7 @@ export function createEditor(options?: EditorOptions) {
   onEditorEvent('node:updated', invalidateEditedText)
   onEditorEvent('node:previewUpdated', invalidateEditedText)
 
-  function replaceGraph(newGraph: SceneGraph) {
+  function replaceGraph(newGraph: SceneGraph, pageId?: string) {
     nodes.cancelNodePreviews()
     // A pen path belongs to the document it was drawn in.
     if (state.penState) shapes.penCancel()
@@ -340,7 +340,7 @@ export function createEditor(options?: EditorOptions) {
     setActiveTool(offeredTool(state, state.activeTool))
     subscribeToGraph()
     const previousPageId = state.currentPageId
-    state.currentPageId = _graph.getPages()[0]?.id ?? _graph.rootId
+    state.currentPageId = pageId ?? _graph.getPages().at(0)?.id ?? _graph.rootId
     setSelectedIds(new Set())
     state.hoveredNodeId = null
     state.transforming = false

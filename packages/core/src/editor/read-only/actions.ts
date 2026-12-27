@@ -130,6 +130,7 @@ export const READ_ONLY_ACTIONS: ReadonlySet<string> = new Set([
   'switchPage',
   'switchToNextPage',
   'switchToPreviousPage',
+  'viewportFitted',
   'viewportFollowing',
   'zoomTo100',
   'zoomToBounds',

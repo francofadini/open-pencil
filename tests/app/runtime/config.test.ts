@@ -18,12 +18,21 @@ describe('app runtime configuration', () => {
       collaborationTransport: 'test',
       collaborationRelayURL: 'ws://localhost:4000',
       profile: null,
-      layout: null
+      layout: null,
+      dock: null
     })
   })
 
   test('shows the minimap in a test run only when asked', () => {
     expect(parseAppRuntimeConfig('?test&minimap').showMinimap).toBe(true)
+  })
+
+  test('docks the chat only in cowork’s phone layout', () => {
+    const dock = (search: string) => parseAppRuntimeConfig(search).dock
+    expect(dock('?profile=cowork&layout=phone&dock=chat')).toBe('chat')
+    expect(dock('?profile=cowork&layout=phone')).toBeNull()
+    expect(dock('?profile=cowork&dock=chat')).toBeNull()
+    expect(dock('?layout=phone&dock=chat')).toBeNull()
   })
 
   test('uses production-safe defaults for absent or unknown values', () => {
@@ -37,7 +46,8 @@ describe('app runtime configuration', () => {
       collaborationTransport: 'default',
       collaborationRelayURL: null,
       profile: null,
-      layout: null
+      layout: null,
+      dock: null
     })
   })
 })

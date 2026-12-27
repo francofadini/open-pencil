@@ -45,7 +45,7 @@ export type OpenPencilEditor = {
   export: () => Promise<File>
   /** The frame's other requests, as `frameMethods` declares them. */
   request: PagePort['request']
-  /** Hears the frame's `opened`, `edited`, and `openBrandKit`; returns a function that stops. */
+  /** Hears the frame's events, as `frameEvents` declares them; returns a function that stops. */
   on: PagePort['on']
   /** Stops talking to the frame; requests still waiting are refused. */
   close: () => void

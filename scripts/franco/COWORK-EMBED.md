@@ -51,8 +51,9 @@ with `{ openpencil: 1, reply: id, result }` or `{ ..., error }`; events are
 | Method | Params | What it does |
 | --- | --- | --- |
 | `connect` | `{}` | Answers once the frame listens. |
-| `open` | `{ file: File, save?: boolean, key?: string, node?: string }` | Opens the file. With `key` (cowork: the project-relative path, e.g. `.canvas/flyer.fig`) the document gets its own hidden tab; opening a key already open only shows it (the file is not read again), so the page may send an empty `File` then; an empty file for a key the frame does not have open (after a reload, say) is refused with the error `not-open` (`DOCUMENT_NOT_OPEN`, the `EmbedRequestError`'s `message`): send the real file. With `save`, its saves go to the page's `save`, and keyed documents autosave about 3 s after the last edit. `node` is a layer to show ([Opening on a layer](#opening-on-a-layer)). |
+| `open` | `{ file: File, save?: boolean, key?: string, node?: string }` | Opens the file. With `key` (cowork: the project-relative path, e.g. `.canvas/flyer.fig`) the document gets its own hidden tab; opening a key already open only shows it (the file is not read again), so the page may send an empty `File` then; an empty file for a key the frame does not have open (after a reload, say) is refused with the error `not-open` (`DOCUMENT_NOT_OPEN`, the `EmbedRequestError`'s `message`): send the real file. With `dock=chat` a file sent for a key already open is read again ([With the chat docked below](#with-the-chat-docked-below)). With `save`, its saves go to the page's `save`, and keyed documents autosave about 3 s after the last edit. `node` is a layer to show ([Opening on a layer](#opening-on-a-layer)). |
 | `create` | `{ kind: 'design' \| 'board' \| 'slides', name: string, key?: string }` | A blank document of that kind called `name`, kept by the page; the frame calls `save` with its first file at once. A key already open is only shown. |
+| `showPage` | `{ id: string }` | Only with `dock=chat`: shows that page of the document in front, fitted. An id that is not one of its pages is refused with the error `page-not-found` (`PAGE_NOT_FOUND`). |
 | `close` | `{ key: string }` | Closes that document's tab without saving. |
 | `export` | `{}` | Answers `{ file }`: the last opened or shown document as `.fig`. |
 | `exportAs` | `{ format: 'png' \| 'jpg' \| 'pdf' \| 'svg' }` | Answers `{ file }`: what the person looks at, as the cowork Download menu makes it (`src/app/cowork/export.ts`): the selection, else the page (in a presentation the slide on screen, else the first one not skipped); PNG and JPG at 2x; a presentation's PDF has every slide, whatever is selected. The file is named after the layer when one is selected, else the document, with the format's extension (`Flyer.png`). When there is nothing to draw (an empty page) it is refused with the error `nothing-to-export` (`NOTHING_TO_EXPORT`). Unlike `export`, the document's saved state does not change. |
@@ -69,6 +70,7 @@ with `{ openpencil: 1, reply: id, result }` or `{ ..., error }`; events are
 | event `ready` | `{}` | The frame started listening (connect again). |
 | event `opened` | `{ name: string, key?: string }` | A document is shown. |
 | event `edited` | `{ edited: boolean, key?: string }` | That document has, or no longer has, unsaved edits. |
+| event `pages` | `{ pages: [{ id: string, name: string }], current: string, key?: string }` | Only with `dock=chat`: the pages of the document in front, in order, and the one on screen. |
 | event `openBrandKit` | `{}` | The person clicked "Open the Brand Kit" in the Brand Kit tab. |
 
 ### Opening on a layer
@@ -120,6 +122,35 @@ http://127.0.0.1:<port>/canvas-editor/?embedder=cowork-phone%3A%2F%2Fapp&profile
   `export`'s and `exportAs`'s `result.file` from the editor (the phone's share button asks
   `exportAs` for a PNG, JPG, PDF, or SVG and hands it to the share sheet). Answer `save` with
   `{ openpencil: 1, reply: <its id>, result: {} }` (or `error: "<reason>"`).
+
+#### With the chat docked below
+
+`&dock=chat`, valid only with `profile=cowork&layout=phone`, is for an app that draws its chat's
+message box under the WebView and a pill over the WebView's bottom right corner. Without it nothing
+in this section applies.
+
+- There is no drawer. The toolbar is in the bottom left corner: 10 px from the left, its bottom
+  8 px above the page's, 118 px wide and 44 px tall. The page keeps its bottom 52 px clear, across
+  its whole width, of fitted designs and comment cards, so the pill goes to the toolbar's right,
+  from 128 px plus a gap. The page adds no safe area of its own.
+- Make the WebView shorter or taller at will, also animated. A design still fitted is fitted again,
+  whole, to each size (a layer opened with `node` likewise); one the person zoomed or panned keeps
+  its scale and the point at its centre. The earlier size gives the earlier view back.
+- `pages` is sent once a document is open (after `opened`), when another comes to the front, and
+  when pages are added, removed, renamed, or reordered, or another is shown. It is not repeated
+  when nothing changed, such as after an `open` of the document already in front, so keep the last
+  one by `key`. In a presentation it lists pages, not slides.
+- When the file changed on the computer, send `open` again with the same `key` and the new file,
+  without `close` first, which would forget the view. The document changes in place, without a
+  loading screen: the page on screen (by id), the zoom, the position, and a comment being written
+  stay. If that page is gone, the first one shows, fitted. With `node` it then goes to that layer.
+  An empty file only shows the document, as ever.
+- While the document has edits not saved yet (the last `edited` said `true`), a new file is not
+  read: the edits stay, `open` answers as usual, and `save` follows. Send the file again after
+  `edited: false`, or `close` and `open` to drop the edits. A file that cannot be read is answered
+  with an error and leaves the document as it was.
+- Opening a comment card may move the design up to keep the card above the keyboard and the
+  toolbar; closing it puts the design back.
 
 An agent's calls leave the person's selection as it was, so what the assistant drew does not stay
 selected in the person's view. Agents' calls that name no document go, as upstream, to the document that agent session last

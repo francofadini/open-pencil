@@ -241,12 +241,25 @@ export function createViewportActions(ctx: EditorContext) {
     emitViewportChanged(previous)
   }
 
-  /** Figma's Shift+1: every layer of the page fitted, or the slide on the stage; an empty page shows its origin at 100%. */
-  function zoomToFit() {
+  /** What zoom to fit fits: every layer of the page, or the slide on the stage; null when empty. */
+  function fittedBounds(): Rect | null {
     const slide = stagedSlide(ctx.graph, ctx.state)
-    const b = slide
+    return slide
       ? getAxisAlignedWorldBounds(slide, ctx.graph)
       : pageContentBounds(ctx.graph, ctx.state.currentPageId)
+  }
+
+  /** Where `zoomToFit` puts the view, without moving it there. */
+  function viewportFitted(): ViewportTransform {
+    const size = ctx.getViewportSize()
+    const bounds = fittedBounds()
+    if (!bounds) return { panX: size.width / 2, panY: size.height / 2, zoom: 1 }
+    return fitViewport(bounds, size, withChrome(FIT_INSETS, ctx.getViewportChrome()))
+  }
+
+  /** Figma's Shift+1: every layer of the page fitted, or the slide on the stage; an empty page shows its origin at 100%. */
+  function zoomToFit() {
+    const b = fittedBounds()
     if (!b) {
       centerOn(0, 0, 1)
       return
@@ -320,6 +333,7 @@ export function createViewportActions(ctx: EditorContext) {
     zoomToBounds,
     centerOn,
     viewportFollowing,
+    viewportFitted,
     zoomToFit,
     zoomTo100,
     zoomToLevel,

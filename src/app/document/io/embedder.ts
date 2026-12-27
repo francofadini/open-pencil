@@ -2,7 +2,9 @@
 // `@open-pencil/embed`: it names its own origin with `?embedder=<origin>`, opens a file, hears when
 // the document's edits are unsaved, and keeps the file each time the document is saved, or asks
 // for it. Cloud embeds speak the same protocol (`src/views/embed/EmbedView.vue`).
-import { watch } from 'vue'
+import { isEqual } from 'es-toolkit'
+import type * as v from 'valibot'
+import { shallowRef, watch, type ShallowRef } from 'vue'
 
 import {
   DOCUMENT_NOT_OPEN,
@@ -10,11 +12,12 @@ import {
   type EmbedHandlers,
   type EmbedListener,
   type EmbedPeer,
+  type FrameEvents,
   type FrameMethods
 } from '@open-pencil/embed'
 import type { DocumentKind } from '@open-pencil/scene-graph'
 
-import { setEmbedKey } from '@/app/document/io/embed-keys'
+import { embedKeyOf, setEmbedKey } from '@/app/document/io/embed-keys'
 import { documentFileName } from '@/app/document/io/names'
 import type { DocumentKeeper } from '@/app/document/io/types'
 
@@ -30,7 +33,7 @@ export interface EmbeddedDocument {
 /** Requests a host answers beyond opening and exporting, such as the cowork profile's. */
 export type EmbedderExtras = Pick<
   EmbedHandlers<FrameMethods>,
-  'automation' | 'publishLibrary' | 'appearance' | 'identity' | 'exportAs'
+  'automation' | 'publishLibrary' | 'appearance' | 'identity' | 'exportAs' | 'showPage'
 >
 
 export interface EmbedderOpenOptions<Document extends EmbeddedDocument> {
@@ -42,6 +45,9 @@ export interface EmbedderOpenOptions<Document extends EmbeddedDocument> {
   /** The layer to open the document on, selected and fitted; an ID it lacks is ignored. */
   node?: string
 }
+
+/** A document's pages in order, and the one on screen. */
+export type EmbeddedPages = Omit<v.InferOutput<FrameEvents['pages']>, 'key'>
 
 export interface EmbedderIo<Document extends EmbeddedDocument> {
   open: (file: File, options?: EmbedderOpenOptions<Document>) => Promise<Document>
@@ -57,6 +63,16 @@ export interface EmbedderIo<Document extends EmbeddedDocument> {
    * and drops a layer asked for before and not shown yet.
    */
   focus?: (document: Document, node: string | undefined) => Promise<void>
+  /**
+   * Shows `file`, sent again under an open document's key, in place of what the document holds;
+   * without it, a file for a key already open is not read.
+   */
+  reload?: (document: Document, file: File) => Promise<void>
+  /**
+   * The document's pages, read reactively, for a page that lists them itself; null while they
+   * are still loading. Without it, the page is not told them.
+   */
+  pagesOf?: (document: Document) => EmbeddedPages | null
   /** An empty document of `kind` called `name`, in a tab of its own; without it, `create` is refused. */
   create?: (
     kind: DocumentKind,
@@ -92,7 +108,7 @@ export function startEmbedderBridge<Document extends EmbeddedDocument>(
   /** Keys whose `close` arrived while their open was still in flight. */
   const closingWhileOpening = new Set<string>()
   /** The document the page last opened or showed, which `export` answers. */
-  let latest: Document | null = null
+  const latest: ShallowRef<Document | null> = shallowRef(null)
   let stopped = false
 
   function forget(key: string | undefined) {
@@ -119,7 +135,7 @@ export function startEmbedderBridge<Document extends EmbeddedDocument>(
     )
     documents.set(key, { document, stopWatching })
     setEmbedKey(document, key)
-    latest = document
+    latest.value = document
     connection.tell('opened', { name: document.state.documentName, key })
   }
 
@@ -146,7 +162,11 @@ export function startEmbedderBridge<Document extends EmbeddedDocument>(
     return result
   }
 
-  async function showExistingKeyed(key: string, save: boolean, node?: string): Promise<boolean> {
+  async function showExistingKeyed(
+    key: string,
+    save: boolean,
+    { file, node }: { file?: File; node?: string } = {}
+  ): Promise<boolean> {
     if (!io.show) return false
     const waited = await awaitOpening(key)
     if (stopped) return true
@@ -154,7 +174,8 @@ export function startEmbedderBridge<Document extends EmbeddedDocument>(
     if (!existing) return false
     if (!documents.has(key)) track(key, existing, save)
     io.show(existing)
-    latest = existing
+    latest.value = existing
+    if (file && file.size > 0) await io.reload?.(existing, file)
     await io.focus?.(existing, node)
     return true
   }
@@ -162,7 +183,7 @@ export function startEmbedderBridge<Document extends EmbeddedDocument>(
   function discardTracked(key: string | undefined, doc: Document): void {
     if (documents.get(key)?.document === doc) forget(key)
     setEmbedKey(doc, undefined)
-    if (latest === doc) latest = null
+    if (latest.value === doc) latest.value = null
   }
 
   function isClosingKey(key: string | undefined): boolean {
@@ -198,7 +219,7 @@ export function startEmbedderBridge<Document extends EmbeddedDocument>(
       async open({ file, save, key, node }) {
         if (key !== undefined && io.show) {
           for (;;) {
-            if (await showExistingKeyed(key, save, node)) return {}
+            if (await showExistingKeyed(key, save, { file, node })) return {}
             if (!opening.has(key)) break
           }
         }
@@ -298,11 +319,11 @@ export function startEmbedderBridge<Document extends EmbeddedDocument>(
           setEmbedKey(open, undefined)
           await io.close(open)
         }
-        if (latest === open) latest = null
+        if (latest.value === open) latest.value = null
         return {}
       },
       async export() {
-        const open = latest && io.isOpen(latest) ? latest : null
+        const open = latest.value && io.isOpen(latest.value) ? latest.value : null
         if (!open) throw new Error('No document is open')
         const name = documentFileName(open.state.documentName, open.state.documentKind)
         const written: File[] = []
@@ -318,6 +339,23 @@ export function startEmbedderBridge<Document extends EmbeddedDocument>(
       ...io.extras
     }
   })
+  /** The document whose pages the page was told last, and what it was told. */
+  let told: { document: Document; pages: EmbeddedPages } | null = null
+  const stopWatchingPages = watch(
+    () => {
+      const document = latest.value
+      const pages = document && io.pagesOf?.(document)
+      return document && pages ? { document, pages } : null
+    },
+    (shown) => {
+      // A closed document is not held on to, and its pages are told again if it opens again.
+      if (!latest.value) told = null
+      if (!shown) return
+      if (told?.document === shown.document && isEqual(told.pages, shown.pages)) return
+      told = shown
+      connection.tell('pages', { ...shown.pages, key: embedKeyOf(shown.document) })
+    }
+  )
   const stopHearingBrandKit = io.onOpenBrandKit?.(() => connection.tell('openBrandKit', {}))
 
   return () => {
@@ -327,6 +365,7 @@ export function startEmbedderBridge<Document extends EmbeddedDocument>(
       forget(key)
     }
     closingWhileOpening.clear()
+    stopWatchingPages()
     stopHearingBrandKit?.()
     connection.close()
   }

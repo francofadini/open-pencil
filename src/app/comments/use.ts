@@ -15,6 +15,7 @@ import type { Vector } from '@open-pencil/scene-graph/primitives'
 
 import { useCollabIdentity } from '@/app/collab/identity'
 import { roomForStore } from '@/app/collab/rooms'
+import { isDockedReload } from '@/app/cowork/dock'
 import { useActiveEditorStoreRef } from '@/app/editor/active-store'
 import type { PagePoint } from '@/app/editor/pages/point'
 import { setCommentsOnCanvas } from '@/app/settings/preferences/apply'
@@ -61,7 +62,11 @@ export const useComments = createGlobalState(() => {
   const listOnlyMine = preference('onlyMine')
   const listSort = preference('sort')
 
-  const documentComments = followDocumentComments(storeRef, open.swap)
+  const documentComments = followDocumentComments(storeRef, (change) => {
+    const { from, to } = change
+    if (!from && to && isDockedReload(to.state)) return
+    open.swap(change)
+  })
   const { threads, mutate, update, pinPosition } = documentComments
 
   /**
