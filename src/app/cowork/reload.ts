@@ -1,6 +1,7 @@
 import { watch } from 'vue'
 
 import { stopFigReaderWorker } from '@open-pencil/core/io/formats/fig'
+import { OPEN_INTERRUPTED, UNSAVED_EDITS } from '@open-pencil/embed'
 import { errorMessage } from '@open-pencil/std/errors'
 
 import { readFigDocument } from '@/app/document/io/fig'
@@ -9,21 +10,27 @@ import type { EditorStore } from '@/app/editor/session'
 
 /**
  * Shows `file`, a newer version of the open document, in its place: the page on screen, the zoom,
- * and the position stay, and a page the new version lacks gives way to its first, fitted. Edits
- * not saved yet are kept instead, also those made while the file is read, as when a file changes
- * on disk; a later call takes over from one still reading.
+ * and the position stay, and a page the new version lacks gives way to its first, fitted. Resolves
+ * only once the document is that file. Edits not saved yet are kept instead, also those made while
+ * the file is read, and it rejects with `UNSAVED_EDITS`; with `OPEN_INTERRUPTED` when a later call,
+ * a page switch, or closing the document stopped it. An edit made once the file is in is unsaved.
  */
 export async function reloadCoworkDocument(store: EditorStore, file: File): Promise<void> {
-  if (store.hasUnsavedChanges()) return
+  if (store.hasUnsavedChanges()) throw new Error(UNSAVED_EDITS)
   const load = store.preparationController.begin({
     kind: 'document-reload',
     subject: store.state.documentName
   })
   const outgoing = store.graph
+  const kept = { edits: false }
+  const keepEdits = () => {
+    kept.edits = true
+    load.cancel()
+  }
   const stopWatchingEdits = watch(
     () => store.hasUnsavedChanges(),
     (edited) => {
-      if (edited && store.graph === outgoing) load.cancel()
+      if (edited && store.graph === outgoing) keepEdits()
     }
   )
   try {
@@ -32,13 +39,26 @@ export async function reloadCoworkDocument(store: EditorStore, file: File): Prom
     const imported = await readFigDocument(file, load.signal)
     load.signal.throwIfAborted()
     const pageId = store.state.currentPageId
-    await applyImportedDocument(store, imported, load, { showPage: pageId })
-    store.markDocumentSaved()
-    if (store.state.currentPageId !== pageId) store.zoomToFit()
+    await applyImportedDocument(store, imported, load, {
+      showPage: pageId,
+      replace(swap) {
+        // The watcher hears an edit a moment later, which may be after this.
+        if (store.hasUnsavedChanges()) keepEdits()
+        load.signal.throwIfAborted()
+        swap()
+        // Saved as read, before its shader frames are drawn: an edit made while they are is not
+        // in the file.
+        store.markDocumentSaved()
+        if (store.state.currentPageId !== pageId) store.zoomToFit()
+      },
+      // The frames follow from what the file says, so storing them is no edit.
+      storeFrame: store.adoptChanges
+    })
     store.requestRender()
     load.complete()
   } catch (error) {
-    if (load.signal.aborted) return
+    if (kept.edits) throw new Error(UNSAVED_EDITS, { cause: error })
+    if (load.signal.aborted) throw new Error(OPEN_INTERRUPTED, { cause: error })
     load.fail({ code: 'decode-failed', message: errorMessage(error), retryable: true })
     throw error
   } finally {

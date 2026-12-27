@@ -15,6 +15,18 @@ const keySchema = v.optional(v.string())
 /** The error `open` answers when the page sends an empty file for a key the frame does not have. */
 export const DOCUMENT_NOT_OPEN = 'not-open'
 
+/**
+ * The error `open` answers when a file sent for a document already open was not taken because the
+ * document has edits not saved yet, made before it was sent or while it was read; they are kept.
+ */
+export const UNSAVED_EDITS = 'unsaved-edits'
+
+/**
+ * The error `open` answers when something else took the place of a file sent for a document already
+ * open while it was read, such as a newer `open`, another page being shown, or the document closing.
+ */
+export const OPEN_INTERRUPTED = 'interrupted'
+
 /** The error `exportAs` answers when what it would take, the selection or the page, is empty. */
 export const NOTHING_TO_EXPORT = 'nothing-to-export'
 
@@ -41,6 +53,8 @@ export const frameMethods = {
    * menu, the keyboard, autosave, or before closing, asks the page's `save` to keep the file.
    * With a `key` the frame already has open, it shows that document instead; an empty `file` with
    * a key it does not have is refused with `DOCUMENT_NOT_OPEN`, so the page sends the real file.
+   * A frame that reads a real file sent for such a key refuses it with `UNSAVED_EDITS` when it kept
+   * the document's edits instead, and with `OPEN_INTERRUPTED` when something else took its place.
    * With `node`, a layer's ID, the frame then shows that layer's page with the layer selected and
    * fitted in the canvas, as soon as the frame is visible; an ID the document lacks is ignored.
    */

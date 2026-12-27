@@ -65,7 +65,8 @@ export interface EmbedderIo<Document extends EmbeddedDocument> {
   focus?: (document: Document, node: string | undefined) => Promise<void>
   /**
    * Shows `file`, sent again under an open document's key, in place of what the document holds;
-   * without it, a file for a key already open is not read.
+   * without it, a file for a key already open is not read. Rejects unless the document then holds
+   * that file, with `UNSAVED_EDITS` when it kept the person's edits instead.
    */
   reload?: (document: Document, file: File) => Promise<void>
   /**

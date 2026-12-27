@@ -51,7 +51,7 @@ with `{ openpencil: 1, reply: id, result }` or `{ ..., error }`; events are
 | Method | Params | What it does |
 | --- | --- | --- |
 | `connect` | `{}` | Answers once the frame listens. |
-| `open` | `{ file: File, save?: boolean, key?: string, node?: string }` | Opens the file. With `key` (cowork: the project-relative path, e.g. `.canvas/flyer.fig`) the document gets its own hidden tab; opening a key already open only shows it (the file is not read again), so the page may send an empty `File` then; an empty file for a key the frame does not have open (after a reload, say) is refused with the error `not-open` (`DOCUMENT_NOT_OPEN`, the `EmbedRequestError`'s `message`): send the real file. With `dock=chat` a file sent for a key already open is read again ([With the chat docked below](#with-the-chat-docked-below)). With `save`, its saves go to the page's `save`, and keyed documents autosave about 3 s after the last edit. `node` is a layer to show ([Opening on a layer](#opening-on-a-layer)). |
+| `open` | `{ file: File, save?: boolean, key?: string, node?: string }` | Opens the file. With `key` (cowork: the project-relative path, e.g. `.canvas/flyer.fig`) the document gets its own hidden tab; opening a key already open only shows it (the file is not read again), so the page may send an empty `File` then; an empty file for a key the frame does not have open (after a reload, say) is refused with the error `not-open` (`DOCUMENT_NOT_OPEN`, the `EmbedRequestError`'s `message`): send the real file. With `dock=chat` a file sent for a key already open is read again, or refused with `unsaved-edits` when the person's edits were kept instead ([With the chat docked below](#with-the-chat-docked-below)). With `save`, its saves go to the page's `save`, and keyed documents autosave about 3 s after the last edit. `node` is a layer to show ([Opening on a layer](#opening-on-a-layer)). |
 | `create` | `{ kind: 'design' \| 'board' \| 'slides', name: string, key?: string }` | A blank document of that kind called `name`, kept by the page; the frame calls `save` with its first file at once. A key already open is only shown. |
 | `showPage` | `{ id: string }` | Only with `dock=chat`: shows that page of the document in front, fitted. An id that is not one of its pages is refused with the error `page-not-found` (`PAGE_NOT_FOUND`). |
 | `close` | `{ key: string }` | Closes that document's tab without saving. |
@@ -145,10 +145,21 @@ in this section applies.
   loading screen: the page on screen (by id), the zoom, the position, and a comment being written
   stay. If that page is gone, the first one shows, fitted. With `node` it then goes to that layer.
   An empty file only shows the document, as ever.
-- While the document has edits not saved yet (the last `edited` said `true`), a new file is not
-  read: the edits stay, `open` answers as usual, and `save` follows. Send the file again after
-  `edited: false`, or `close` and `open` to drop the edits. A file that cannot be read is answered
-  with an error and leaves the document as it was.
+- `open` with a real file for the document already open answers `{}` only once that file is what is
+  on screen, and counts it as saved. An edit made from then on is the person's: `edited: true`
+  follows, also when it lands before the answer, so look at the last `edited` when `{}` arrives.
+- When the document has edits not saved yet, made before the call or while the file was read, the
+  file is not taken: the edits stay on screen and `open` is refused with the error `unsaved-edits`
+  (`UNSAVED_EDITS`, the `EmbedRequestError`'s `message`; on the phone
+  `{ openpencil: 1, reply: <id>, error: "unsaved-edits" }`). `edited: true` and `save` follow as for
+  any edit, so do not let that `save` replace the newer file unasked. To take the file, `close` and
+  `open`, which drops the edits.
+- It is refused with the error `interrupted` (`OPEN_INTERRUPTED`) when a newer `open` with a file,
+  another page being shown, or `close` stopped it while the file was read: the document is not that
+  file, and no edit was the reason. Send the file again unless a newer `open` replaced it.
+- A file that cannot be read is answered with another error and leaves the document as it was. A
+  refused `open` ignores its `node`. An empty file with `node` still only shows the layer, whatever
+  is unsaved.
 - Opening a comment card may move the design up to keep the card above the keyboard and the
   toolbar; closing it puts the design back.
 

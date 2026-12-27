@@ -28,6 +28,14 @@ export interface ShaderFramesProgress {
   total: number
 }
 
+/** How a page's shader frames are drawn before it is shown. */
+export interface PageShaderFramesOptions {
+  signal?: AbortSignal
+  onProgress?: (progress: ShaderFramesProgress) => void
+  /** Stores each frame by calling `store`, so its write can be told from an edit made meanwhile. */
+  storeFrame?: (store: () => void) => void
+}
+
 /** Fields whose change can leave a shader's frame out of date. */
 const FRAME_FIELDS = ['fills', 'strokes', 'effects', 'pluginData', 'width', 'height'] as const
 
@@ -220,7 +228,12 @@ export function createShaderFrames(
     return frame
   }
 
-  async function drawFrame(id: string, shown: ShownShader, active: ShaderRasterizer) {
+  async function drawFrame(
+    id: string,
+    shown: ShownShader,
+    active: ShaderRasterizer,
+    storeFrame: (store: () => void) => void = (store) => store()
+  ) {
     const graph = ctx.graph
     const node = graph.getNode(id)
     if (!node) return
@@ -258,7 +271,7 @@ export function createShaderFrames(
     // Not an edit of its own: the frame follows the preset and size an edit set.
     storing = id
     try {
-      graph.updateNode(id, renamed ? { ...renamed, pluginData } : { pluginData })
+      storeFrame(() => graph.updateNode(id, renamed ? { ...renamed, pluginData } : { pluginData }))
     } finally {
       storing = null
     }
@@ -309,7 +322,7 @@ export function createShaderFrames(
    */
   async function drawPageShaderFrames(
     pageId: string,
-    options: { signal?: AbortSignal; onProgress?: (progress: ShaderFramesProgress) => void } = {}
+    options: PageShaderFramesOptions = {}
   ): Promise<void> {
     const active = rasterizer
     const stale = active ? staleOnPage(pageId) : []
@@ -321,7 +334,7 @@ export function createShaderFrames(
       // A switch cancelled while other frames were drawing stops before drawing its own.
       for (const [index, { id, shown }] of stale.entries()) {
         options.signal?.throwIfAborted()
-        await drawFrame(id, shown, active).catch((error: unknown) => {
+        await drawFrame(id, shown, active, options.storeFrame).catch((error: unknown) => {
           console.warn('Could not draw a shader frame', error)
         })
         options.signal?.throwIfAborted()
