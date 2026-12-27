@@ -22,6 +22,8 @@ type DocumentWriterOptions = {
   getDocumentKeeper: () => DocumentKeeper | null
   /** The file name a keeper is handed. */
   getDownloadName: () => string | null
+  /** Whether another document took the place of the one `version` was of; never unless given. */
+  isReplaced?: (version: number) => boolean
   setSavedVersion: (version: number) => void
   setLastWriteTime: (time: number) => void
   /** Draws the cover storage shows of the document as it is saved, with the provider's `draw`. */
@@ -103,6 +105,7 @@ export function createDocumentWriter({
   getStorageBinding,
   getDocumentKeeper,
   getDownloadName,
+  isReplaced = () => false,
   setSavedVersion,
   setLastWriteTime,
   buildCover,
@@ -147,6 +150,7 @@ export function createDocumentWriter({
         const file = new File([await new Response(stream).blob()], fileName, {
           type: 'application/octet-stream'
         })
+        if (keeper.replacesDocument && isReplaced(version)) return false
         await keeper.keep(file)
         return await finishWrite(version)
       }
@@ -182,7 +186,8 @@ export function createDocumentWriter({
 
   /**
    * Writes the `.fig` as `stream` produces it: the archive is never held whole, and a failure
-   * partway leaves the previous file in place. A write the document has no target for cancels it.
+   * partway leaves the previous file in place. A write the document has no target for cancels it, and
+   * one whose document its keeper replaced meanwhile is dropped; both resolve to false.
    */
   return function writeFile(stream: ReadableStream<Uint8Array>, version: number): Promise<boolean> {
     const target: WriteTarget = {

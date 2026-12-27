@@ -16,6 +16,8 @@ type SaveActionsOptions = Omit<DocumentSourceAccess, 'getSavedVersion'> & {
   state: NamedDocumentState
   /** The document's content revision, recorded as the saved version. */
   version: () => number
+  /** Whether another document took the place of the one `version` was of; never unless given. */
+  isReplaced?: (version: number) => boolean
   /** The `.fig`, encoded and compressed, streaming as its target writes it. */
   buildFigStream: () => Promise<ReadableStream<Uint8Array>>
   startWatchingFile: () => void
@@ -28,6 +30,7 @@ type SaveActionsOptions = Omit<DocumentSourceAccess, 'getSavedVersion'> & {
 export function createSaveActions({
   state,
   version: currentVersion,
+  isReplaced,
   buildFigStream,
   getFilePath,
   setFilePath,
@@ -55,6 +58,7 @@ export function createSaveActions({
     getStorageBinding,
     getDocumentKeeper,
     getDownloadName,
+    isReplaced,
     setSavedVersion,
     setLastWriteTime,
     buildCover,

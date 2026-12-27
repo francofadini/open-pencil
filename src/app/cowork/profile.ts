@@ -14,6 +14,7 @@ import { applyCoworkLocale } from '@/app/cowork/appearance'
 import { COWORK_DOCK_ROOM, coworkChatDock } from '@/app/cowork/dock'
 import { followDockedView } from '@/app/cowork/docked-view'
 import { coworkVisibleArea } from '@/app/cowork/keyboard'
+import type { EditorStore } from '@/app/editor/session'
 import { appRuntimeConfig } from '@/app/runtime/config'
 import { resolvedAppTheme } from '@/app/shell/theme'
 import { activeTab } from '@/app/tabs'
@@ -111,6 +112,22 @@ function trackVisibleHeight(): void {
 }
 
 /**
+ * Leaves `store` with only what cowork offers: its tools, no component chrome, and, on a phone,
+ * no rulers, since a swipe from the screen's edge would drag a guide out of them.
+ */
+export function shapeCoworkDocument(store: EditorStore, phone = coworkPhone): void {
+  if (store.state.hostRestrictions.tools !== COWORK_TOOLS) {
+    store.setHostRestrictions({ tools: COWORK_TOOLS })
+  }
+  if (phone) store.state.showRulers = false
+  // Designs show clean, without the component borders and labels an editor draws.
+  if (store.state.showComponentChrome !== false) {
+    store.state.showComponentChrome = false
+    store.requestRepaint()
+  }
+}
+
+/**
  * Shapes the editor for cowork: the desktop layout at any width, since cowork's panel can be
  * narrower than a phone (the phone app's full screen keeps the phone layout), only cowork's tools in every document it shows, and around the design
  * the neutral gray of cowork's theme, whatever page color the file keeps. Only the view changes:
@@ -127,14 +144,7 @@ export function startCoworkProfile(): void {
     (store) => {
       if (!store) return
       if (coworkChatDock) followDockedView(store)
-      if (store.state.hostRestrictions.tools !== COWORK_TOOLS) {
-        store.setHostRestrictions({ tools: COWORK_TOOLS })
-      }
-      // Designs show clean, without the component borders and labels an editor draws.
-      if (store.state.showComponentChrome !== false) {
-        store.state.showComponentChrome = false
-        store.requestRepaint()
-      }
+      shapeCoworkDocument(store)
     },
     { immediate: true }
   )

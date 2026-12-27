@@ -139,6 +139,7 @@ export function createDocumentSourceActions({
   const { saveFigFile, saveFigFileAs, writeFile } = createSaveActions({
     state,
     version: changes.revision,
+    isReplaced: changes.isReplaced,
     buildFigStream,
     getFilePath,
     setFilePath,
@@ -174,6 +175,7 @@ export function createDocumentSourceActions({
     version: changes.revision,
     getSavedVersion,
     hasWritableSource,
+    needsSave: () => !getDocumentKeeper()?.replacesDocument || changes.hasUnsavedChanges(),
     saveCurrentDocument: async (version) => {
       await saveAndTrack(async () => writeFile(await buildFigStream(), version))
     },

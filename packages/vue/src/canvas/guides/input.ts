@@ -11,6 +11,8 @@ interface GuideInputOptions {
   canvasRef: Ref<HTMLCanvasElement | null>
   editor: Editor
   canvasToLocal: (cx: number, cy: number, scopeId: string) => { lx: number; ly: number }
+  /** Whether the canvas has room for rulers, which the phone layout leaves out. */
+  fitsRulers: () => boolean
   setDrag: (drag: DragState) => void
   setCursor: (cursor: string | null) => void
 }
@@ -26,6 +28,7 @@ export function createGuideInput({
   canvasRef,
   editor,
   canvasToLocal,
+  fitsRulers,
   setDrag,
   setCursor
 }: GuideInputOptions) {
@@ -66,6 +69,7 @@ export function createGuideInput({
   /** Whether rulers are drawn, so their strip takes new guides and drops dragged ones. */
   function rulersShown(): boolean {
     return (
+      fitsRulers() &&
       'showRulers' in editor.state &&
       editor.state.showRulers === true &&
       resolveEditorProfile(editor.state).rulers

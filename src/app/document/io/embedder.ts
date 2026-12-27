@@ -66,9 +66,10 @@ export interface EmbedderIo<Document extends EmbeddedDocument> {
   /**
    * Shows `file`, sent again under an open document's key, in place of what the document holds;
    * without it, a file for a key already open is not read. Rejects unless the document then holds
-   * that file, with `UNSAVED_EDITS` when it kept the person's edits instead.
+   * that file, with `UNSAVED_EDITS` when it kept the person's edits instead, which `discard`
+   * drops. The page then replaces what it keeps, so it is asked to keep only edits.
    */
-  reload?: (document: Document, file: File) => Promise<void>
+  reload?: (document: Document, file: File, options: { discard: boolean }) => Promise<void>
   /**
    * The document's pages, read reactively, for a page that lists them itself; null while they
    * are still loading. Without it, the page is not told them.
@@ -125,7 +126,8 @@ export function startEmbedderBridge<Document extends EmbeddedDocument>(
       document.setKeptDocumentSource({
         keep: async (kept) => {
           await connection.request('save', { file: kept, key })
-        }
+        },
+        replacesDocument: io.reload !== undefined
       })
       // The page keeps the file, so edits reach it as they are made, as with a file on disk.
       if (key !== undefined) document.state.autosaveEnabled = true
@@ -166,7 +168,7 @@ export function startEmbedderBridge<Document extends EmbeddedDocument>(
   async function showExistingKeyed(
     key: string,
     save: boolean,
-    { file, node }: { file?: File; node?: string } = {}
+    { file, node, discard = false }: { file?: File; node?: string; discard?: boolean } = {}
   ): Promise<boolean> {
     if (!io.show) return false
     const waited = await awaitOpening(key)
@@ -176,7 +178,7 @@ export function startEmbedderBridge<Document extends EmbeddedDocument>(
     if (!documents.has(key)) track(key, existing, save)
     io.show(existing)
     latest.value = existing
-    if (file && file.size > 0) await io.reload?.(existing, file)
+    if (file && file.size > 0) await io.reload?.(existing, file, { discard })
     await io.focus?.(existing, node)
     return true
   }
@@ -217,10 +219,10 @@ export function startEmbedderBridge<Document extends EmbeddedDocument>(
     listener: frame,
     page: frame.parent,
     handlers: {
-      async open({ file, save, key, node }) {
+      async open({ file, save, key, node, discard }) {
         if (key !== undefined && io.show) {
           for (;;) {
-            if (await showExistingKeyed(key, save, { file, node })) return {}
+            if (await showExistingKeyed(key, save, { file, node, discard })) return {}
             if (!opening.has(key)) break
           }
         }

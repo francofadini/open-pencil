@@ -7,7 +7,7 @@ import { expectDefined } from '@open-pencil/test-support/assert'
 
 import { createGuideInput, selectedTopLevelGuideFrameId } from '#vue/canvas/guides/input'
 import type { DragState } from '#vue/shared/input/types'
-function setup() {
+function setup({ fitsRulers = true } = {}) {
   const editor = createEditor()
   Object.assign(editor.state, { showRulers: true })
   let drag: DragState | null = null
@@ -18,6 +18,7 @@ function setup() {
       const owner = editor.graph.getNode(scopeId)
       return { lx: cx - (owner?.x ?? 0), ly: cy - (owner?.y ?? 0) }
     },
+    fitsRulers: () => fitsRulers,
     setDrag: (next) => {
       drag = next
     },
@@ -34,6 +35,13 @@ describe('guide canvas input', () => {
     expect(drag?.type).toBe('guide')
     if (drag?.type === 'guide') input.finish(drag)
     expect(editor.graph.getNode(editor.state.currentPageId)?.guides).toEqual([])
+  })
+
+  test('starts no guide at the edge of a canvas without room for rulers', () => {
+    const { input, getDrag } = setup({ fitsRulers: false })
+    expect(input.tryStartFromRuler(100, 5, 100, 5)).toBe(false)
+    expect(input.updateHover(5, 100)).toBeNull()
+    expect(getDrag()).toBeNull()
   })
 
   test('publishes live preview after the drag threshold and commits on release', () => {

@@ -17,6 +17,8 @@ type AutosaveOptions = {
   version: () => number
   getSavedVersion: () => number
   hasWritableSource: () => boolean
+  /** Whether the document has something to save at a version not saved yet; it does unless given. */
+  needsSave?: () => boolean
   saveCurrentDocument: (version: number) => Promise<void>
   /** An automatic save failed; nobody is waiting on it to say so. */
   onFailed?: (error: unknown) => void
@@ -27,6 +29,7 @@ export function createAutosave({
   version: currentVersion,
   getSavedVersion,
   hasWritableSource,
+  needsSave = () => true,
   saveCurrentDocument,
   onFailed
 }: AutosaveOptions) {
@@ -39,7 +42,9 @@ export function createAutosave({
   const reported = new WeakSet<Promise<void>>()
 
   function canSave(version: number) {
-    return version > getSavedVersion() && state.autosaveEnabled && hasWritableSource()
+    return (
+      version > getSavedVersion() && state.autosaveEnabled && hasWritableSource() && needsSave()
+    )
   }
 
   const retryTimer = useTimeoutFn(
@@ -116,10 +121,11 @@ export function createAutosave({
     return saving
   }
 
+  // A save that ends after an undo leaves the document unsaved with no new version to hear.
   const stop = watchDebounced(
-    currentVersion,
-    (version) => {
-      saveInBackground(version)
+    [currentVersion, needsSave],
+    () => {
+      saveInBackground(currentVersion())
     },
     {
       debounce: () => (state.roomKeepsEdits ? CHECKPOINT_INTERVAL_MS : EDIT_SAVE_DELAY_MS),

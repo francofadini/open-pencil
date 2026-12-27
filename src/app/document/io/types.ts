@@ -11,6 +11,12 @@ export type DocumentSourceIdentity = Readonly<{
  */
 export type DocumentKeeper = {
   keep: (file: File) => Promise<void>
+  /**
+   * Whether the keeper also puts newer files in the document's place, as cowork's phone app does.
+   * It is then handed only edits of the document shown: autosave leaves an unedited document
+   * alone, and a save whose document was replaced before its file was ready is dropped.
+   */
+  replacesDocument?: boolean
 }
 
 export type DocumentSourceAccess = {

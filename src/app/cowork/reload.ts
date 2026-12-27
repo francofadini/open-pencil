@@ -8,15 +8,27 @@ import { readFigDocument } from '@/app/document/io/fig'
 import { applyImportedDocument } from '@/app/document/io/imported-document'
 import type { EditorStore } from '@/app/editor/session'
 
+/** Ends what the person is in the middle of, which would go on in the document put in its place. */
+function endEdits(store: EditorStore): void {
+  store.cancelGesture()
+  if (store.state.editingTextId) store.commitTextEdit()
+}
+
 /**
  * Shows `file`, a newer version of the open document, in its place: the page on screen, the zoom,
  * and the position stay, and a page the new version lacks gives way to its first, fitted. Resolves
  * only once the document is that file. Edits not saved yet are kept instead, also those made while
  * the file is read, and it rejects with `UNSAVED_EDITS`; with `OPEN_INTERRUPTED` when a later call,
  * a page switch, or closing the document stopped it. An edit made once the file is in is unsaved.
+ * With `discard` the file is taken over those edits, which are gone once it is in, with whatever
+ * the person was in the middle of; a file that cannot be read still leaves them.
  */
-export async function reloadCoworkDocument(store: EditorStore, file: File): Promise<void> {
-  if (store.hasUnsavedChanges()) throw new Error(UNSAVED_EDITS)
+export async function reloadCoworkDocument(
+  store: EditorStore,
+  file: File,
+  { discard = false }: { discard?: boolean } = {}
+): Promise<void> {
+  if (!discard && store.hasUnsavedChanges()) throw new Error(UNSAVED_EDITS)
   const load = store.preparationController.begin({
     kind: 'document-reload',
     subject: store.state.documentName
@@ -30,7 +42,7 @@ export async function reloadCoworkDocument(store: EditorStore, file: File): Prom
   const stopWatchingEdits = watch(
     () => store.hasUnsavedChanges(),
     (edited) => {
-      if (edited && store.graph === outgoing) keepEdits()
+      if (edited && !discard && store.graph === outgoing) keepEdits()
     }
   )
   try {
@@ -43,8 +55,9 @@ export async function reloadCoworkDocument(store: EditorStore, file: File): Prom
       showPage: pageId,
       replace(swap) {
         // The watcher hears an edit a moment later, which may be after this.
-        if (store.hasUnsavedChanges()) keepEdits()
+        if (!discard && store.hasUnsavedChanges()) keepEdits()
         load.signal.throwIfAborted()
+        if (discard) endEdits(store)
         swap()
         // Saved as read, before its shader frames are drawn: an edit made while they are is not
         // in the file.

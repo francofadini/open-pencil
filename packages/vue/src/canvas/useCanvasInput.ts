@@ -17,6 +17,7 @@ import {
   type CanvasDragMoveContext
 } from '#vue/canvas/pointer/drag'
 import { createCanvasPointer } from '#vue/canvas/pointer/use'
+import { createRulerVisibility } from '#vue/canvas/surface/overlays'
 import { createTextEditInput } from '#vue/canvas/text-edit/input'
 import { hoverCanvasTool, pressCanvasTool } from '#vue/canvas/tools/input'
 import type { CanvasToolContext, CanvasToolPointer } from '#vue/canvas/tools/registry'
@@ -168,6 +169,7 @@ export function useCanvasInput(
     canvasRef,
     editor,
     canvasToLocal,
+    fitsRulers: createRulerVisibility(),
     setDrag,
     setCursor: (cursor) => {
       cursorOverride.value = cursor

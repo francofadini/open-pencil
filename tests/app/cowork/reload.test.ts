@@ -13,6 +13,13 @@ import { createEditorStore, type EditorStore } from '@/app/editor/session'
 
 import { connectBridge } from '#tests/helpers/document/embedder'
 
+/** The next turn of the event loop, also while a test holds the clock still. */
+const { setImmediate: soon } = globalThis
+const nextTurn = () =>
+  new Promise<void>((resolve) => {
+    soon(resolve)
+  })
+
 const FILE = new File(['newer'], 'design.fig')
 
 /** A design with a frame on each of its pages, whose IDs `names` keeps from one read to the next. */
@@ -90,20 +97,23 @@ describe('a document whose file changed on the computer', () => {
   })
 
   /** The page around the editor, which keeps `store` under the key `design`. */
-  async function connectPage() {
+  async function connectPage(save?: Parameters<typeof connectBridge>[1]) {
     const focused: (string | undefined)[] = []
     const edited: boolean[] = []
-    const page = await connectBridge<EditorStore>({
-      open: async () => store,
-      isOpen: () => true,
-      show: () => undefined,
-      focus: async (_document, node) => void focused.push(node),
-      reload: reloadCoworkDocument
-    })
+    const page = await connectBridge<EditorStore>(
+      {
+        open: async () => store,
+        isOpen: () => true,
+        show: () => undefined,
+        focus: async (_document, node) => void focused.push(node),
+        reload: reloadCoworkDocument
+      },
+      save
+    )
     page.on('edited', (state) => edited.push(state.edited))
-    await page.open(FILE, { key: 'design' })
+    await page.open(FILE, { key: 'design', save: save !== undefined })
     const open = (file: File, node?: string) => page.open(file, { key: 'design', node })
-    return { open, focused, edited }
+    return { page, open, focused, edited }
   }
 
   const pageNames = () => store.graph.getPages().map(({ name }) => name)
@@ -242,5 +252,166 @@ describe('a document whose file changed on the computer', () => {
     expect(view()).toEqual({ ...store.viewportFitted(), currentPageId: cover.id })
     expect(await showCoworkPage(store, '9:99')).toBe(false)
     expect(store.state.currentPageId).toBe(cover.id)
+  })
+
+  describe('sent with discard', () => {
+    const discard = { key: 'design', discard: true }
+
+    test('is taken over unsaved edits, on the same page at the same view', async () => {
+      const { page, edited } = await connectPage()
+      const before = await lookAtMap()
+      renameCover()
+      await settle()
+      read.mockResolvedValue(newer())
+      await page.open(FILE, discard)
+      expect(pageNames()).toEqual(['Cover', 'City map'])
+      expect(view()).toEqual(before)
+      expect(store.hasUnsavedChanges()).toBe(false)
+      expect(store.undo.canUndo).toBe(false)
+      expect(edited).toEqual([true, false])
+    })
+
+    test('is taken over an edit made while it is read', async () => {
+      const { page } = await connectPage()
+      const imported = newer()
+      read.mockImplementation(async () => {
+        renameCover()
+        return imported
+      })
+      await page.open(FILE, discard)
+      expect(pageNames()).toEqual(['Cover', 'City map'])
+      expect(store.hasUnsavedChanges()).toBe(false)
+    })
+
+    test('drops the drag in progress before the file is in', async () => {
+      const imported = newer()
+      read.mockResolvedValue(imported)
+      const cancelledIn: boolean[] = []
+      store.onEditorEvent('gesture:cancelled', () => cancelledIn.push(store.graph === imported))
+      renameCover()
+      await reloadCoworkDocument(store, FILE, { discard: true })
+      expect(cancelledIn).toEqual([false])
+    })
+
+    test('leaves the edits when the file cannot be read', async () => {
+      const { page } = await connectPage()
+      renameCover()
+      read.mockRejectedValue(new Error('Not a design'))
+      await expect(page.open(FILE, discard)).rejects.toThrow('Not a design')
+      expect(pageNames()).toEqual(['My cover', 'Map'])
+      expect(store.hasUnsavedChanges()).toBe(true)
+    })
+  })
+
+  describe('saved by the page', () => {
+    beforeEach(() => vi.useFakeTimers())
+    afterEach(() => vi.useRealTimers())
+
+    /** Lets a pending autosave come due. */
+    async function waitForAutosave() {
+      await settle()
+      vi.advanceTimersByTime(4_000)
+      // The archive is read out of its stream, and its file by the page, over a few turns.
+      for (let turn = 0; turn < 10; turn++) await nextTurn()
+    }
+
+    const frame = () => store.graph.getChildren(store.graph.getPages()[0].id)[0]
+    const moveFrame = (x: number) =>
+      store.recordEdit({ label: 'Move' }, () => store.graph.updateNode(frame().id, { x }))
+
+    /** A page keeping `store`, with where the frame was in each file it is asked to save. */
+    async function connectSavingPage() {
+      const saves: number[] = []
+      // The archive holds only where the frame is, ready when `encode` says.
+      const encode = vi.fn(async (x: number) => x)
+      vi.spyOn(figModule, 'exportFigFileStream').mockImplementation(async (graph) => {
+        const [{ x }] = graph.getChildren(graph.getPages()[0].id)
+        return new Blob([String(await encode(x))]).stream()
+      })
+      const { page } = await connectPage(async ({ file }) => {
+        saves.push(Number(await file.text()))
+        return {}
+      })
+      return { page, saves, encode }
+    }
+
+    test('is not saved once an undo or a cancelled drag leaves it unedited', async () => {
+      const { saves } = await connectSavingPage()
+      moveFrame(10)
+      store.undo.undo()
+      await waitForAutosave()
+      store.undo.beginBatch('Drag')
+      moveFrame(20)
+      store.undo.rollbackBatch()
+      await waitForAutosave()
+      expect(saves).toEqual([])
+      moveFrame(30)
+      await waitForAutosave()
+      expect(saves).toEqual([30])
+    })
+
+    test('is saved again when the edit is undone while it is being saved', async () => {
+      const { saves, encode } = await connectSavingPage()
+      const encoding = createDeferred<number>()
+      encode.mockImplementationOnce(() => encoding.promise)
+      moveFrame(10)
+      await waitForAutosave()
+      store.undo.undo()
+      await waitForAutosave()
+      encoding.resolve(10)
+      await waitForAutosave()
+      await waitForAutosave()
+      expect(saves).toEqual([10, 0])
+      expect(store.hasUnsavedChanges()).toBe(false)
+    })
+
+    test('is saved again when a drag saved half way is cancelled', async () => {
+      const { saves } = await connectSavingPage()
+      store.undo.beginBatch('Drag')
+      moveFrame(10)
+      await waitForAutosave()
+      store.undo.rollbackBatch()
+      await waitForAutosave()
+      expect(saves).toEqual([10, 0])
+      expect(store.hasUnsavedChanges()).toBe(false)
+    })
+
+    test.each([
+      ['undone', () => void store.undo.undo(), false],
+      ['discarded', () => undefined, true]
+    ])(
+      'hands over no save of a design replaced once %s, only edits made since',
+      async (_how, before, discard) => {
+        const { page, saves, encode } = await connectSavingPage()
+        const encoding = createDeferred<number>()
+        encode.mockImplementationOnce(() => encoding.promise)
+        moveFrame(10)
+        await waitForAutosave()
+        expect(encode).toHaveBeenCalledTimes(1)
+        before()
+        read.mockResolvedValue(newer())
+        await page.open(FILE, { key: 'design', discard })
+        moveFrame(50)
+        encoding.resolve(10)
+        await waitForAutosave()
+        expect(saves).toEqual([50])
+        expect(store.hasUnsavedChanges()).toBe(false)
+      }
+    )
+
+    test('asks for no save when the design replaced was clean or its edits dropped', async () => {
+      const { page, saves, encode } = await connectSavingPage()
+      const encoding = createDeferred<number>()
+      encode.mockImplementationOnce(() => encoding.promise)
+      moveFrame(10)
+      await waitForAutosave()
+      read.mockResolvedValue(newer())
+      await page.open(FILE, { key: 'design', discard: true })
+      encoding.resolve(10)
+      await waitForAutosave()
+      await waitForAutosave()
+      expect(saves).toEqual([])
+      expect(store.hasUnsavedChanges()).toBe(false)
+    })
   })
 })

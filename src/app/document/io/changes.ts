@@ -35,6 +35,8 @@ export function createDocumentChanges(editor: Editor) {
   /** The last content change, and the last one no history change accounted for. */
   let contentRevision = 0
   let outsideRevision = 0
+  /** The revision at which another document last took this one's place. */
+  let replacedRevision = 0
   /** The last change typed into text being edited, which only the text edit's own step settles. */
   let typingRevision = 0
   /** The id of the newest step when the document was saved, by which a copy finds it too. */
@@ -59,6 +61,10 @@ export function createDocumentChanges(editor: Editor) {
   const changed = () => {
     revision.value++
     outsideRevision = revision.value
+  }
+  const replaced = () => {
+    changed()
+    replacedRevision = revision.value
   }
   const contentChanged = () => {
     if (editor.graph.isApplyingImportedState || editor.isSyncingComponents() || adopting > 0) {
@@ -105,25 +111,32 @@ export function createDocumentChanges(editor: Editor) {
     editor.onEditorEvent('node:deleted', contentChanged),
     editor.onEditorEvent('node:reparented', contentChanged),
     editor.onEditorEvent('node:reordered', contentChanged),
-    editor.onEditorEvent('graph:replaced', changed),
+    editor.onEditorEvent('graph:replaced', replaced),
     editor.onEditorEvent('history:changed', historyChanged),
     editor.onEditorEvent('edit:discarded', editDiscarded)
   ]
 
   /**
    * The current revision with the history at it, by the newest step's id, for a save that marks
-   * it saved when it finishes. A check that only compares revisions uses `revision`.
+   * it saved when it finishes. A check that only compares revisions uses `revision`. What an edit
+   * still open changed is in the save but in no step, so no history stands for that state: taking
+   * the edit back leaves the document unsaved.
    */
   function capture() {
     const captured = capturedHistory.get(revision.value)
+    const midEdit =
+      (editor.undo.isRecording || editor.state.editingTextId !== null) &&
+      contentRevision > Math.max(historyRevision, discardRevision, outsideRevision)
+    const history = midEdit ? UNKNOWN_HISTORY : editor.undo.peekUndo()?.id
     if (captured) captured.saves++
-    else capturedHistory.set(revision.value, { history: editor.undo.peekUndo()?.id, saves: 1 })
+    else capturedHistory.set(revision.value, { history, saves: 1 })
     return revision.value
   }
 
   return {
     hasUnsavedChanges: () => dirty.value,
     revision: () => revision.value,
+    isReplaced: (version: number) => version < replacedRevision,
     capture,
     markSaved: (version = capture()) => {
       const captured = capturedHistory.get(version)

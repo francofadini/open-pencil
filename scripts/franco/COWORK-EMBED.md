@@ -51,7 +51,7 @@ with `{ openpencil: 1, reply: id, result }` or `{ ..., error }`; events are
 | Method | Params | What it does |
 | --- | --- | --- |
 | `connect` | `{}` | Answers once the frame listens. |
-| `open` | `{ file: File, save?: boolean, key?: string, node?: string }` | Opens the file. With `key` (cowork: the project-relative path, e.g. `.canvas/flyer.fig`) the document gets its own hidden tab; opening a key already open only shows it (the file is not read again), so the page may send an empty `File` then; an empty file for a key the frame does not have open (after a reload, say) is refused with the error `not-open` (`DOCUMENT_NOT_OPEN`, the `EmbedRequestError`'s `message`): send the real file. With `dock=chat` a file sent for a key already open is read again, or refused with `unsaved-edits` when the person's edits were kept instead ([With the chat docked below](#with-the-chat-docked-below)). With `save`, its saves go to the page's `save`, and keyed documents autosave about 3 s after the last edit. `node` is a layer to show ([Opening on a layer](#opening-on-a-layer)). |
+| `open` | `{ file: File, save?: boolean, key?: string, node?: string, discard?: boolean }` | Opens the file. With `key` (cowork: the project-relative path, e.g. `.canvas/flyer.fig`) the document gets its own hidden tab; opening a key already open only shows it (the file is not read again), so the page may send an empty `File` then; an empty file for a key the frame does not have open (after a reload, say) is refused with the error `not-open` (`DOCUMENT_NOT_OPEN`, the `EmbedRequestError`'s `message`): send the real file. With `dock=chat` a file sent for a key already open is read again, or refused with `unsaved-edits` when the person's edits were kept instead, which `discard: true` drops ([With the chat docked below](#with-the-chat-docked-below)). With `save`, its saves go to the page's `save`, and keyed documents autosave about 3 s after the last edit. `node` is a layer to show ([Opening on a layer](#opening-on-a-layer)). |
 | `create` | `{ kind: 'design' \| 'board' \| 'slides', name: string, key?: string }` | A blank document of that kind called `name`, kept by the page; the frame calls `save` with its first file at once. A key already open is only shown. |
 | `showPage` | `{ id: string }` | Only with `dock=chat`: shows that page of the document in front, fitted. An id that is not one of its pages is refused with the error `page-not-found` (`PAGE_NOT_FOUND`). |
 | `close` | `{ key: string }` | Closes that document's tab without saving. |
@@ -108,6 +108,8 @@ http://127.0.0.1:<port>/canvas-editor/?embedder=cowork-phone%3A%2F%2Fapp&profile
   and Layers. No undo/redo, share, file menu, presence, Properties, Code, AI chat, or Download.
   Comment cards fit the screen's width and the height the on-screen keyboard leaves visible
   (`visualViewport`). Without it the editor keeps cowork's desktop layout.
+- The phone has no rulers, so a swipe from the left or top edge never draws a guide; the guides a
+  file has still show.
 - With `embedder=cowork-phone://app` and `window.ReactNativeWebView` present, there is no page
   around the frame: the editor posts every message to the app as
   `window.ReactNativeWebView.postMessage(JSON.stringify(message))` (read it in `onMessage` as
@@ -152,11 +154,22 @@ in this section applies.
   file is not taken: the edits stay on screen and `open` is refused with the error `unsaved-edits`
   (`UNSAVED_EDITS`, the `EmbedRequestError`'s `message`; on the phone
   `{ openpencil: 1, reply: <id>, error: "unsaved-edits" }`). `edited: true` and `save` follow as for
-  any edit, so do not let that `save` replace the newer file unasked. To take the file, `close` and
-  `open`, which drops the edits.
+  any edit, so do not let that `save` replace the newer file unasked.
+- To open the computer's version over the person's edits, send `open` with `discard: true` beside
+  the same `key` and the real file. It never answers `unsaved-edits`: edits made before the call or
+  while the file is read are dropped for good (undo does not bring them back), with a drag or text
+  being typed, and `edited: false` comes before the `{}` if there were any. The page, zoom, position, and a comment
+  being written stay as for any newer file, and `node` works the same. If the file cannot be read,
+  or the call is `interrupted`, the edits are still there. Without `dock=chat`, for a key not open
+  yet, or with an empty file, `discard` changes nothing.
 - It is refused with the error `interrupted` (`OPEN_INTERRUPTED`) when a newer `open` with a file,
   another page being shown, or `close` stopped it while the file was read: the document is not that
   file, and no edit was the reason. Send the file again unless a newer `open` replaced it.
+- `save` is asked only for edits of the design on screen. A design left as it was saved, by an undo
+  or a cancelled drag, is not sent, and a save still being written out when a newer file takes the
+  design's place is dropped: no `save` with the old design is posted after that `open`'s `{}`. One
+  posted before the `{}` may be of the old design, so do not write it and answer it with an error;
+  once the file is in it is not sent again. An edit made after the file is in is saved as ever.
 - A file that cannot be read is answered with another error and leaves the document as it was. A
   refused `open` ignores its `node`. An empty file with `node` still only shows the layer, whatever
   is unsaved.
