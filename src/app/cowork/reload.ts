@@ -21,8 +21,9 @@ function endEdits(store: EditorStore): void {
  * the file is read, and it rejects with `UNSAVED_EDITS`; with `OPEN_INTERRUPTED` when a later call,
  * a page switch, or closing the document stopped it. An edit made once the file is in is unsaved.
  * `hasEdits` says whether there are edits to keep, when not every unsaved one is.
- * With `discard` the file is taken over those edits, which are gone once it is in, with whatever
- * the person was in the middle of; a file that cannot be read still leaves them.
+ * With `discard` the file is taken over those edits, which are gone once it is in; a file that
+ * cannot be read still leaves them. Either way, once the file goes in, a text still open is closed
+ * and a drag in progress is put back, so neither goes on in it.
  */
 export async function reloadCoworkDocument(
   store: EditorStore,
@@ -59,7 +60,8 @@ export async function reloadCoworkDocument(
         // The watcher hears an edit a moment later, which may be after this.
         if (mustKeep()) keepEdits()
         load.signal.throwIfAborted()
-        if (discard) endEdits(store)
+        // What is kept has been refused above, so this drops nothing that had to stay.
+        endEdits(store)
         swap()
         // Saved as read, before its shader frames are drawn: an edit made while they are is not
         // in the file.

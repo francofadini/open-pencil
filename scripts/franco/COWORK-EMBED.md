@@ -155,6 +155,9 @@ in this section applies.
   (`UNSAVED_EDITS`, the `EmbedRequestError`'s `message`; on the phone
   `{ openpencil: 1, reply: <id>, error: "unsaved-edits" }`). `edited: true` and `save` follow as for
   any edit, so do not let that `save` replace the newer file unasked.
+- Text typed so far counts as an edit even while the text is still open. Once a file is taken, a
+  text still open is closed and a layer being dragged goes back, so neither goes on in the newer
+  file. A layer being moved, resized, or turned is an edit only once let go.
 - To open the computer's version over the person's edits, send `open` with `discard: true` beside
   the same `key` and the real file. It never answers `unsaved-edits`: edits made before the call or
   while the file is read are dropped for good (undo does not bring them back), with a drag or text
