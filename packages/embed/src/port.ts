@@ -1,5 +1,6 @@
 import * as v from 'valibot'
 
+import { createDeferred } from '@open-pencil/std/async'
 import { errorMessage } from '@open-pencil/std/errors'
 import { randomHex } from '@open-pencil/std/random'
 
@@ -33,10 +34,14 @@ export type EmbedPeer = { postMessage(message: unknown, targetOrigin: string): v
 type Params<M extends MethodSpecs, K extends keyof M> = v.InferInput<M[K]['params']>
 type Result<M extends MethodSpecs, K extends keyof M> = v.InferOutput<M[K]['result']>
 
-/** How a side answers the other's requests; a request with no handler is refused. */
+/**
+ * How a side answers the other's requests; a request with no handler is refused. `answered`
+ * resolves once the answer is posted, for what the other side must hear after it.
+ */
 export type EmbedHandlers<M extends MethodSpecs> = {
   [K in keyof M]?: (
-    params: v.InferOutput<M[K]['params']>
+    params: v.InferOutput<M[K]['params']>,
+    answered: Promise<unknown>
   ) => Promise<v.InferInput<M[K]['result']>> | v.InferInput<M[K]['result']>
 }
 
@@ -107,9 +112,11 @@ export function createEmbedPort<
       post({ openpencil: EMBED_PROTOCOL_VERSION, reply: id, error: `${method} got bad arguments` })
       return
     }
+    const answered = createDeferred<true>()
     try {
-      const result: unknown = await handler(input.output)
+      const result: unknown = await handler(input.output, answered.promise)
       post({ openpencil: EMBED_PROTOCOL_VERSION, reply: id, result })
+      answered.resolve(true)
     } catch (error) {
       post({ openpencil: EMBED_PROTOCOL_VERSION, reply: id, error: errorMessage(error) })
     }

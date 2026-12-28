@@ -55,7 +55,8 @@ export const frameMethods = {
    * a key it does not have is refused with `DOCUMENT_NOT_OPEN`, so the page sends the real file.
    * A frame that reads a real file sent for such a key refuses it with `UNSAVED_EDITS` when it kept
    * the document's edits instead, and with `OPEN_INTERRUPTED` when something else took its place.
-   * With `discard`, it takes the file and drops those edits.
+   * With `discard`, it takes the file and drops those edits; with `discard: 'exported'`, only the
+   * ones the last `export` answered already has, and later ones are still kept and refuse it.
    * With `node`, a layer's ID, the frame then shows that layer's page with the layer selected and
    * fitted in the canvas, as soon as the frame is visible; an ID the document lacks is ignored.
    */
@@ -65,7 +66,7 @@ export const frameMethods = {
       save: v.optional(v.boolean(), false),
       key: keySchema,
       node: v.optional(v.string()),
-      discard: v.optional(v.boolean(), false)
+      discard: v.optional(v.union([v.boolean(), v.literal('exported')]), false)
     }),
     result: noResultSchema
   },

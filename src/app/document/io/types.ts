@@ -19,6 +19,9 @@ export type DocumentKeeper = {
   replacesDocument?: boolean
 }
 
+/** The document's file at one moment, and whether it was edited since. */
+export type DocumentSnapshot = { bytes: Uint8Array; isEditedSince: () => boolean }
+
 export type DocumentSourceAccess = {
   getFileHandle: () => FileSystemFileHandle | null
   setFileHandle: (handle: FileSystemFileHandle | null) => void

@@ -39,11 +39,12 @@ export type OpenPencilEditor = {
    * Opens `file` in the frame; with `save`, the frame saves it through the page's `save`. With
    * `key`, the document gets a tab of its own, which opening the same key again only shows. With
    * `node`, the frame shows that layer, selected and fitted in its canvas. With `discard`, a frame
-   * that reads a file sent for an open key drops the document's unsaved edits for it.
+   * that reads a file sent for an open key drops the document's unsaved edits for it, or with
+   * `'exported'` only those the last `export` has.
    */
   open: (
     file: File,
-    options?: { save?: boolean; key?: string; node?: string; discard?: boolean }
+    options?: { save?: boolean; key?: string; node?: string; discard?: boolean | 'exported' }
   ) => Promise<object>
   /** The open document as a `.fig` file, which the frame counts as saved, as a download. */
   export: () => Promise<File>

@@ -19,7 +19,7 @@ import type { DocumentKind } from '@open-pencil/scene-graph'
 
 import { embedKeyOf, setEmbedKey } from '@/app/document/io/embed-keys'
 import { documentFileName } from '@/app/document/io/names'
-import type { DocumentKeeper } from '@/app/document/io/types'
+import type { DocumentKeeper, DocumentSnapshot } from '@/app/document/io/types'
 
 /** The open document as the bridge sees it: its edited state, and the ways it saves. */
 export interface EmbeddedDocument {
@@ -27,8 +27,8 @@ export interface EmbeddedDocument {
   hasUnsavedChanges: () => boolean
   saveFigFile: () => Promise<boolean>
   saveFigFileCopy: (write: (data: Uint8Array) => Promise<void>) => Promise<boolean>
-  /** The document's file, leaving its saved state as it is. */
-  snapshotFigFile: () => Promise<Uint8Array>
+  /** The document's file, leaving its edits unsaved. */
+  snapshotFigFile: () => Promise<DocumentSnapshot>
   setKeptDocumentSource: (keeper: DocumentKeeper) => void
 }
 
@@ -68,10 +68,15 @@ export interface EmbedderIo<Document extends EmbeddedDocument> {
   /**
    * Shows `file`, sent again under an open document's key, in place of what the document holds;
    * without it, a file for a key already open is not read. Rejects unless the document then holds
-   * that file, with `UNSAVED_EDITS` when it kept the person's edits instead, which `discard`
-   * drops. The page then replaces what it keeps, so it is asked to keep only edits.
+   * that file, with `UNSAVED_EDITS` when it kept the person's edits instead (what `hasEdits`
+   * says), which `discard` drops. The page then replaces what it keeps, so it is asked to keep
+   * only edits.
    */
-  reload?: (document: Document, file: File, options: { discard: boolean }) => Promise<void>
+  reload?: (
+    document: Document,
+    file: File,
+    options: { discard: boolean; hasEdits: () => boolean }
+  ) => Promise<void>
   /**
    * The document's pages, read reactively, for a page that lists them itself; null while they
    * are still loading. Without it, the page is not told them.
@@ -93,7 +98,14 @@ export interface EmbedderIo<Document extends EmbeddedDocument> {
 /** A frame the bridge talks from: the window it listens on and the page around it. */
 export type EmbedderFrame = EmbedListener & { parent: EmbedPeer }
 
-type Shown<Document> = { document: Document; stopWatching: () => void }
+type Shown<Document> = {
+  document: Document
+  /** The last `export` the page was answered, where edits stay unsaved after one. */
+  exported: ShallowRef<DocumentSnapshot | null>
+  stopWatching: () => void
+}
+
+type Discard = v.InferOutput<FrameMethods['open']['params']>['discard']
 
 /**
  * Starts answering the page at `origin`; returns a function that stops it. A document the page
@@ -134,14 +146,34 @@ export function startEmbedderBridge<Document extends EmbeddedDocument>(
       // The page keeps the file, so edits reach it as they are made, as with a file on disk.
       if (key !== undefined) document.state.autosaveEnabled = true
     }
+    const exported = shallowRef<DocumentSnapshot | null>(null)
+    // Edits an export has stay unsaved, so the first one it does not have is told as well.
     const stopWatching = watch(
-      () => document.hasUnsavedChanges(),
-      (edited) => connection.tell('edited', { edited, key })
+      () => {
+        const edited = document.hasUnsavedChanges()
+        return [edited, edited && exported.value?.isEditedSince() ? exported.value : null] as const
+      },
+      ([edited, editedSince], [wasEdited, wasEditedSince]) => {
+        if (edited === wasEdited && (!editedSince || editedSince === wasEditedSince)) return
+        connection.tell('edited', { edited, key })
+      }
     )
-    documents.set(key, { document, stopWatching })
+    documents.set(key, { document, exported, stopWatching })
     setEmbedKey(document, key)
     latest.value = document
     connection.tell('opened', { name: document.state.documentName, key })
+  }
+
+  /** Follows edits made since `snapshot`, telling one made while it was written after the answer. */
+  async function noteExport(
+    document: Document,
+    snapshot: DocumentSnapshot,
+    answered: Promise<unknown>
+  ) {
+    await answered
+    for (const shown of documents.values()) {
+      if (shown.document === document) shown.exported.value = snapshot
+    }
   }
 
   /** The open document the page keeps under `key`, or null when it has none or its tab closed. */
@@ -170,7 +202,7 @@ export function startEmbedderBridge<Document extends EmbeddedDocument>(
   async function showExistingKeyed(
     key: string,
     save: boolean,
-    { file, node, discard = false }: { file?: File; node?: string; discard?: boolean } = {}
+    { file, node, discard = false }: { file?: File; node?: string; discard?: Discard } = {}
   ): Promise<boolean> {
     if (!io.show) return false
     const waited = await awaitOpening(key)
@@ -180,7 +212,13 @@ export function startEmbedderBridge<Document extends EmbeddedDocument>(
     if (!documents.has(key)) track(key, existing, save)
     io.show(existing)
     latest.value = existing
-    if (file && file.size > 0) await io.reload?.(existing, file, { discard })
+    if (file && file.size > 0) {
+      const exported = discard === 'exported' ? documents.get(key)?.exported.value : null
+      await io.reload?.(existing, file, {
+        discard: discard === true,
+        hasEdits: () => existing.hasUnsavedChanges() && (exported?.isEditedSince() ?? true)
+      })
+    }
     await io.focus?.(existing, node)
     return true
   }
@@ -327,7 +365,7 @@ export function startEmbedderBridge<Document extends EmbeddedDocument>(
         if (latest.value === open) latest.value = null
         return {}
       },
-      async export() {
+      async export(_params, answered) {
         const open = latest.value && io.isOpen(latest.value) ? latest.value : null
         if (!open) throw new Error('No document is open')
         const name = documentFileName(open.state.documentName, open.state.documentKind)
@@ -335,7 +373,11 @@ export function startEmbedderBridge<Document extends EmbeddedDocument>(
           new File([Uint8Array.from(bytes)], name, { type: 'application/octet-stream' })
         // A page that puts newer files in the document's place may fail to keep this one, and
         // edits counted as saved would then give way to the newer file: only its `save` counts.
-        if (io.reload) return { file: fileOf(await open.snapshotFigFile()) }
+        if (io.reload) {
+          const snapshot = await open.snapshotFigFile()
+          void noteExport(open, snapshot, answered)
+          return { file: fileOf(snapshot.bytes) }
+        }
         const written: File[] = []
         await open.saveFigFileCopy(async (bytes) => {
           written.push(fileOf(bytes))

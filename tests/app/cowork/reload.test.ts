@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'bun:test'
 
 import * as figModule from '@open-pencil/core/io/formats/fig'
-import { SceneGraph } from '@open-pencil/scene-graph'
-import { createShaderPaint, withShaderPaints } from '@open-pencil/scene-graph/shaders'
+import type { SceneGraph } from '@open-pencil/scene-graph'
 import { createDeferred } from '@open-pencil/std/async'
 import { settle } from '@open-pencil/test-support/embed/windows'
 
@@ -11,38 +10,10 @@ import { reloadCoworkDocument } from '@/app/cowork/reload'
 import * as importedDocument from '@/app/document/io/imported-document'
 import { createEditorStore, type EditorStore } from '@/app/editor/session'
 
+import { design, nextTurn, withShader } from '#tests/helpers/document/designs'
 import { connectBridge } from '#tests/helpers/document/embedder'
 
-/** The next turn of the event loop, also while a test holds the clock still. */
-const { setImmediate: soon } = globalThis
-const nextTurn = () =>
-  new Promise<void>((resolve) => {
-    soon(resolve)
-  })
-
 const FILE = new File(['newer'], 'design.fig')
-
-/** A design with a frame on each of its pages, whose IDs `names` keeps from one read to the next. */
-function design(names: string[], from?: SceneGraph) {
-  const graph = from ? copyOf(from) : new SceneGraph()
-  const pages = graph.getPages()
-  names.forEach((name, index) => {
-    const page = pages.at(index) ?? graph.addPage(name)
-    graph.updateNode(page.id, { name })
-    if (page.childIds.length === 0) {
-      graph.createNode('FRAME', page.id, { x: 40 * index, width: 300, height: 200 })
-    }
-  })
-  for (const page of pages.slice(names.length)) graph.deleteNode(page.id)
-  return graph
-}
-
-function copyOf(from: SceneGraph): SceneGraph {
-  const graph = new SceneGraph()
-  graph.rootId = from.rootId
-  graph.nodes = new Map([...from.nodes].map(([id, node]) => [id, structuredClone(node)]))
-  return graph
-}
 
 describe('a document whose file changed on the computer', () => {
   let store: ReturnType<typeof createEditorStore>
@@ -170,22 +141,9 @@ describe('a document whose file changed on the computer', () => {
     expect(pageNames()).toEqual(['My cover', 'Map'])
   })
 
-  /** The newer file with a shader on the page shown whose frame it never saved. */
-  function newerWithShader() {
-    const imported = newer()
-    const [cover] = imported.getPages()
-    const node = imported.createNode('RECTANGLE', cover.id, { width: 40, height: 20 })
-    const { paint, shader } = createShaderPaint({ components: [{ type: 'Aurora' }] })
-    imported.updateNode(node.id, {
-      fills: [paint],
-      pluginData: withShaderPaints(node, [paint], [shader])
-    })
-    return { imported, image: shader.image }
-  }
-
   test('takes the file as saved, its shader frames drawn', async () => {
     const { open, edited } = await connectPage()
-    const { imported, image } = newerWithShader()
+    const { imported, image } = withShader(newer())
     read.mockResolvedValue(imported)
     store.setShaderRasterizer({ render: async () => new Uint8Array([1]) })
     await open(FILE)
@@ -197,7 +155,7 @@ describe('a document whose file changed on the computer', () => {
 
   test('reports an edit made right after the file is in, while shaders draw, as unsaved', async () => {
     const { open, edited } = await connectPage()
-    const { imported } = newerWithShader()
+    const { imported } = withShader(newer())
     read.mockResolvedValue(imported)
     const drawing = createDeferred<Uint8Array>()
     const started = createDeferred<true>()
@@ -429,6 +387,158 @@ describe('a document whose file changed on the computer', () => {
       read.mockResolvedValue(newer())
       await page.open(FILE, { key: 'design' })
       expect(pageNames()).toEqual(['Cover', 'City map'])
+    })
+
+    /** Has `page` export the design, noting in `heard` its answer among the `edited` events. */
+    async function exportHeard(page: Awaited<ReturnType<typeof connectSavingPage>>['page']) {
+      const heard: (boolean | string)[] = []
+      page.on('edited', (state) => heard.push(state.edited))
+      const exporting = page.export().then(async (file) => {
+        heard.push('exported')
+        return Number(await file.text())
+      })
+      return { heard, exporting }
+    }
+
+    /** Holds the next export's file back until the test lets it go. */
+    function holdExport() {
+      const started = createDeferred<true>()
+      const written = createDeferred<number>()
+      vi.spyOn(figModule, 'exportFigFile').mockImplementationOnce(async () => {
+        started.resolve(true)
+        return new TextEncoder().encode(String(await written.promise))
+      })
+      return { started, written }
+    }
+
+    test('says edited again on the first edit after an export, once each', async () => {
+      const { page } = await connectSavingPage()
+      moveFrame(10)
+      await settle()
+      const { heard, exporting } = await exportHeard(page)
+      await exporting
+      await settle()
+      expect(heard).toEqual(['exported'])
+      moveFrame(20)
+      await settle()
+      moveFrame(30)
+      await settle()
+      expect(heard).toEqual(['exported', true])
+      await exportFrame(page)
+      moveFrame(40)
+      await settle()
+      expect(heard).toEqual(['exported', true, true])
+    })
+
+    test.each([true, false])(
+      'says an edit made while exporting after the answer (edited before: %s)',
+      async (editedBefore) => {
+        const { page, saves } = await connectSavingPage()
+        if (editedBefore) moveFrame(10)
+        await settle()
+        const { started, written } = holdExport()
+        const { heard, exporting } = await exportHeard(page)
+        await started.promise
+        moveFrame(20)
+        await settle()
+        written.resolve(10)
+        expect(await exporting).toBe(10)
+        await settle()
+        expect(heard).toEqual(editedBefore ? ['exported', true] : [true, 'exported', true])
+        await waitForAutosave()
+        expect(saves).toEqual([20])
+        expect(heard.at(-1)).toBe(false)
+      }
+    )
+
+    test('is saved again when what was exported is undone', async () => {
+      const { page, saves } = await connectSavingPage()
+      moveFrame(10)
+      await settle()
+      const { heard, exporting } = await exportHeard(page)
+      await exporting
+      store.undo.undo()
+      await settle()
+      expect(heard).toEqual(['exported', true])
+      expect(store.hasUnsavedChanges()).toBe(true)
+      await waitForAutosave()
+      expect(saves).toEqual([0])
+      expect(store.hasUnsavedChanges()).toBe(false)
+    })
+
+    test('is saved again after an export when a save under way had an older design', async () => {
+      const { page, saves, encode } = await connectSavingPage()
+      const encoding = createDeferred<number>()
+      encode.mockImplementationOnce(() => encoding.promise)
+      moveFrame(10)
+      await waitForAutosave()
+      moveFrame(20)
+      await exportFrame(page)
+      encoding.resolve(10)
+      await waitForAutosave()
+      await waitForAutosave()
+      expect(saves).toEqual([10, 20])
+      expect(store.hasUnsavedChanges()).toBe(false)
+    })
+
+    describe('and sent a newer file for what it exported', () => {
+      const exported = { key: 'design', discard: 'exported' } as const
+
+      test('takes it, as saved', async () => {
+        const { page, saves } = await connectSavingPage()
+        moveFrame(10)
+        await settle()
+        const { heard, exporting } = await exportHeard(page)
+        await exporting
+        read.mockResolvedValue(newer())
+        await page.open(FILE, exported)
+        expect(pageNames()).toEqual(['Cover', 'City map'])
+        expect(heard).toEqual(['exported', false])
+        await waitForAutosave()
+        expect(saves).toEqual([])
+        renameCover()
+        await settle()
+        expect(heard).toEqual(['exported', false, true])
+      })
+
+      test('keeps an edit made since, or while it is read', async () => {
+        const { page } = await connectSavingPage()
+        moveFrame(10)
+        await exportFrame(page)
+        moveFrame(20)
+        await expect(page.open(FILE, exported)).rejects.toThrow('unsaved-edits')
+        expect(read).not.toHaveBeenCalled()
+
+        await exportFrame(page)
+        const imported = newer()
+        read.mockImplementation(async () => {
+          moveFrame(30)
+          return imported
+        })
+        await expect(page.open(FILE, exported)).rejects.toThrow('unsaved-edits')
+        expect(frame().x).toBe(30)
+        expect(pageNames()).toEqual(['Cover', 'Map'])
+      })
+
+      test('keeps every unsaved edit when it exported nothing', async () => {
+        const { page } = await connectSavingPage()
+        moveFrame(10)
+        await expect(page.open(FILE, exported)).rejects.toThrow('unsaved-edits')
+      })
+
+      test('does not count as edited by an export it replaced', async () => {
+        const { page, saves } = await connectSavingPage()
+        const { started, written } = holdExport()
+        const { heard, exporting } = await exportHeard(page)
+        await started.promise
+        read.mockResolvedValue(newer())
+        await page.open(FILE, { key: 'design' })
+        written.resolve(0)
+        await exporting
+        await waitForAutosave()
+        expect(heard).toEqual(['exported'])
+        expect(saves).toEqual([])
+      })
     })
 
     test('asks for no save when exported with nothing unsaved', async () => {

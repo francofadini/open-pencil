@@ -49,14 +49,16 @@ export function createDocumentChanges(editor: Editor) {
   /** How many changes the document already had elsewhere are being applied. */
   let adopting = 0
 
-  const dirty = computed(() => {
-    if (revision.value === savedRevision.value) return false
-    const saved = savedRevision.value
-    if (outsideRevision > saved) return true
-    if (typingRevision > Math.max(historyRevision, saved)) return true
-    if (contentRevision > Math.max(historyRevision, discardRevision, saved)) return true
-    return editor.undo.peekUndo()?.id !== savedHistory
-  })
+  /** Whether the document is no longer as it was at revision `at`, whose newest step was `history`. */
+  function differsFrom(at: number, history: string | undefined): boolean {
+    if (revision.value === at) return false
+    if (outsideRevision > at) return true
+    if (typingRevision > Math.max(historyRevision, at)) return true
+    if (contentRevision > Math.max(historyRevision, discardRevision, at)) return true
+    return editor.undo.peekUndo()?.id !== history
+  }
+
+  const dirty = computed(() => differsFrom(savedRevision.value, savedHistory))
 
   const changed = () => {
     revision.value++
@@ -116,6 +118,37 @@ export function createDocumentChanges(editor: Editor) {
     editor.onEditorEvent('edit:discarded', editDiscarded)
   ]
 
+  /** The newest step's id, unless an edit still open changed something no step has yet. */
+  function currentHistory() {
+    const midEdit =
+      (editor.undo.isRecording || editor.state.editingTextId !== null) &&
+      contentRevision > Math.max(historyRevision, discardRevision, outsideRevision)
+    return midEdit ? UNKNOWN_HISTORY : editor.undo.peekUndo()?.id
+  }
+
+  /**
+   * Follows a copy of the document written from now on for someone who may or may not keep it.
+   * `handOver`, called once it is written, leaves unsaved a document that has edits, or had any
+   * while it was written, until a save started after: which version they end up with is not known,
+   * so neither an undo nor a save already under way settles it. It returns whether the document
+   * was edited since the copy, which any change made while it was written counts as.
+   */
+  function startCopy() {
+    let at = revision.value
+    const history = currentHistory()
+    return {
+      handOver() {
+        const complete = revision.value === at
+        // Another document took this one's place: the copy says nothing about it.
+        if (at >= replacedRevision && (dirty.value || !complete)) {
+          changed()
+          if (complete) at = revision.value
+        }
+        return () => differsFrom(at, history)
+      }
+    }
+  }
+
   /**
    * The current revision with the history at it, by the newest step's id, for a save that marks
    * it saved when it finishes. A check that only compares revisions uses `revision`. What an edit
@@ -124,10 +157,7 @@ export function createDocumentChanges(editor: Editor) {
    */
   function capture() {
     const captured = capturedHistory.get(revision.value)
-    const midEdit =
-      (editor.undo.isRecording || editor.state.editingTextId !== null) &&
-      contentRevision > Math.max(historyRevision, discardRevision, outsideRevision)
-    const history = midEdit ? UNKNOWN_HISTORY : editor.undo.peekUndo()?.id
+    const history = currentHistory()
     if (captured) captured.saves++
     else capturedHistory.set(revision.value, { history, saves: 1 })
     return revision.value
@@ -138,6 +168,7 @@ export function createDocumentChanges(editor: Editor) {
     revision: () => revision.value,
     isReplaced: (version: number) => version < replacedRevision,
     capture,
+    startCopy,
     markSaved: (version = capture()) => {
       const captured = capturedHistory.get(version)
       savedHistory = captured ? captured.history : UNKNOWN_HISTORY

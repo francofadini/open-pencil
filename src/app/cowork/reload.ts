@@ -20,15 +20,20 @@ function endEdits(store: EditorStore): void {
  * only once the document is that file. Edits not saved yet are kept instead, also those made while
  * the file is read, and it rejects with `UNSAVED_EDITS`; with `OPEN_INTERRUPTED` when a later call,
  * a page switch, or closing the document stopped it. An edit made once the file is in is unsaved.
+ * `hasEdits` says whether there are edits to keep, when not every unsaved one is.
  * With `discard` the file is taken over those edits, which are gone once it is in, with whatever
  * the person was in the middle of; a file that cannot be read still leaves them.
  */
 export async function reloadCoworkDocument(
   store: EditorStore,
   file: File,
-  { discard = false }: { discard?: boolean } = {}
+  {
+    discard = false,
+    hasEdits = store.hasUnsavedChanges
+  }: { discard?: boolean; hasEdits?: () => boolean } = {}
 ): Promise<void> {
-  if (!discard && store.hasUnsavedChanges()) throw new Error(UNSAVED_EDITS)
+  const mustKeep = () => !discard && hasEdits()
+  if (mustKeep()) throw new Error(UNSAVED_EDITS)
   const load = store.preparationController.begin({
     kind: 'document-reload',
     subject: store.state.documentName
@@ -39,12 +44,9 @@ export async function reloadCoworkDocument(
     kept.edits = true
     load.cancel()
   }
-  const stopWatchingEdits = watch(
-    () => store.hasUnsavedChanges(),
-    (edited) => {
-      if (edited && !discard && store.graph === outgoing) keepEdits()
-    }
-  )
+  const stopWatchingEdits = watch(mustKeep, (edited) => {
+    if (edited && store.graph === outgoing) keepEdits()
+  })
   try {
     // A large document does not fit in a page twice, so the open one's reader stops first.
     stopFigReaderWorker(outgoing)
@@ -55,7 +57,7 @@ export async function reloadCoworkDocument(
       showPage: pageId,
       replace(swap) {
         // The watcher hears an edit a moment later, which may be after this.
-        if (!discard && store.hasUnsavedChanges()) keepEdits()
+        if (mustKeep()) keepEdits()
         load.signal.throwIfAborted()
         if (discard) endEdits(store)
         swap()

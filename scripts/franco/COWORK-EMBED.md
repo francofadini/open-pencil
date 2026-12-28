@@ -51,7 +51,7 @@ with `{ openpencil: 1, reply: id, result }` or `{ ..., error }`; events are
 | Method | Params | What it does |
 | --- | --- | --- |
 | `connect` | `{}` | Answers once the frame listens. |
-| `open` | `{ file: File, save?: boolean, key?: string, node?: string, discard?: boolean }` | Opens the file. With `key` (cowork: the project-relative path, e.g. `.canvas/flyer.fig`) the document gets its own hidden tab; opening a key already open only shows it (the file is not read again), so the page may send an empty `File` then; an empty file for a key the frame does not have open (after a reload, say) is refused with the error `not-open` (`DOCUMENT_NOT_OPEN`, the `EmbedRequestError`'s `message`): send the real file. With `dock=chat` a file sent for a key already open is read again, or refused with `unsaved-edits` when the person's edits were kept instead, which `discard: true` drops ([With the chat docked below](#with-the-chat-docked-below)). With `save`, its saves go to the page's `save`, and keyed documents autosave about 3 s after the last edit. `node` is a layer to show ([Opening on a layer](#opening-on-a-layer)). |
+| `open` | `{ file: File, save?: boolean, key?: string, node?: string, discard?: boolean \| 'exported' }` | Opens the file. With `key` (cowork: the project-relative path, e.g. `.canvas/flyer.fig`) the document gets its own hidden tab; opening a key already open only shows it (the file is not read again), so the page may send an empty `File` then; an empty file for a key the frame does not have open (after a reload, say) is refused with the error `not-open` (`DOCUMENT_NOT_OPEN`, the `EmbedRequestError`'s `message`): send the real file. With `dock=chat` a file sent for a key already open is read again, or refused with `unsaved-edits` when the person's edits were kept instead, which `discard` drops ([With the chat docked below](#with-the-chat-docked-below)). With `save`, its saves go to the page's `save`, and keyed documents autosave about 3 s after the last edit. `node` is a layer to show ([Opening on a layer](#opening-on-a-layer)). |
 | `create` | `{ kind: 'design' \| 'board' \| 'slides', name: string, key?: string }` | A blank document of that kind called `name`, kept by the page; the frame calls `save` with its first file at once. A key already open is only shown. |
 | `showPage` | `{ id: string }` | Only with `dock=chat`: shows that page of the document in front, fitted. An id that is not one of its pages is refused with the error `page-not-found` (`PAGE_NOT_FOUND`). |
 | `close` | `{ key: string }` | Closes that document's tab without saving. |
@@ -162,6 +162,10 @@ in this section applies.
   being written stay as for any newer file, and `node` works the same. If the file cannot be read,
   or the call is `interrupted`, the edits are still there. Without `dock=chat`, for a key not open
   yet, or with an empty file, `discard` changes nothing.
+- When the last `export`'s file was written to the computer and no `edited: true` came after its
+  answer, send a newer file with `discard: "exported"`: it drops only the edits that export has. An
+  edit made since, even one whose event is still on its way or made while the file is read, is kept
+  and the `open` is refused with `unsaved-edits`, so nothing is lost unseen as with `true`.
 - It is refused with the error `interrupted` (`OPEN_INTERRUPTED`) when a newer `open` with a file,
   another page being shown, or `close` stopped it while the file was read: the document is not that
   file, and no edit was the reason. Send the file again unless a newer `open` replaced it.
@@ -177,8 +181,14 @@ in this section applies.
   if you wrote the exported file and even if the editor had given up retrying a failed `save`. It
   can arrive while the export is still being written, so write one file at a time, in the order they
   arrive, each checked against the file time the one before left. Usually it is the same design
-  again; answer it as any `save`, and `edited: false` follows. Until then `edited: true` may be
-  about edits you already wrote, and it is not sent again for an edit made after the export.
+  again; answer it as any `save`, and `edited: false` follows. Until then the document is edited
+  even if everything is undone, as the computer may have the exported file.
+- The first edit an `export` may not have sends `edited: true` again, always after that `export`'s
+  answer, also when it was made while the file was being written. So an `edited: true` before the
+  answer is about edits the file has or that will be told again, and with none after it, writing
+  the file leaves nothing of the person's behind, whatever `edited` last said. Until such an event,
+  a `save` has the exported design or an older one: if you wrote the export, answer it `{}` without
+  writing it.
 - An export does not start a loop: once that `save` is answered `{}`, no other comes until the next
   edit. One answered with an error is retried after 5, 15, and 30 s, then not until the next edit or
   `export`. A document opened without `save` stays edited after an `export`, as none is asked.

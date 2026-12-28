@@ -18,7 +18,11 @@ import {
 } from '@/app/document/io/names'
 import { createSaveActions } from '@/app/document/io/save/actions'
 import { createDocumentSourceState } from '@/app/document/io/source/state'
-import type { DocumentKeeper, DocumentSourceAccess } from '@/app/document/io/types'
+import type {
+  DocumentKeeper,
+  DocumentSnapshot,
+  DocumentSourceAccess
+} from '@/app/document/io/types'
 import { createDocumentRecovery } from '@/app/document/recovery'
 import { createRecoveryCover } from '@/app/document/recovery/cover'
 import { recoveryEnabled } from '@/app/document/recovery/preferences'
@@ -347,13 +351,13 @@ export function createDocumentSourceActions({
   }
 
   /**
-   * The document's file for someone who may or may not get to keep it, so it stays unsaved: a save
-   * is asked for again soon if edits are waiting for one, also when autosave had given up.
+   * The document's file for someone who may or may not get to keep it, so edits stay unsaved: a
+   * save is asked for again soon if there are any, also when autosave had given up.
    */
-  async function snapshotFigFile(): Promise<Uint8Array> {
+  async function snapshotFigFile(): Promise<DocumentSnapshot> {
+    const copy = changes.startCopy()
     const bytes = await exportFigFile(editor.graph, figExportOptions())
-    autosave.retryAnew()
-    return bytes
+    return { bytes, isEditedSince: copy.handOver() }
   }
 
   /** Upload the document to storage as a new stored document and keep editing it there. */
