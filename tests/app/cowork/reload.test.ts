@@ -399,6 +399,73 @@ describe('a document whose file changed on the computer', () => {
       }
     )
 
+    /** Has `page` export the design, whose file holds only where the frame is. */
+    async function exportFrame(page: Awaited<ReturnType<typeof connectSavingPage>>['page']) {
+      return Number(await (await page.export()).text())
+    }
+
+    beforeEach(() => {
+      vi.spyOn(figModule, 'exportFigFile').mockImplementation(async (graph) => {
+        const [{ x }] = graph.getChildren(graph.getPages()[0].id)
+        return new TextEncoder().encode(String(x))
+      })
+    })
+
+    test('stays edited once exported, until the save that follows is answered', async () => {
+      const { page, saves } = await connectSavingPage()
+      const edited: boolean[] = []
+      page.on('edited', (state) => edited.push(state.edited))
+      moveFrame(10)
+      expect(await exportFrame(page)).toBe(10)
+      await settle()
+      expect(edited).toEqual([true])
+      await expect(page.open(FILE, { key: 'design' })).rejects.toThrow('unsaved-edits')
+      expect(frame().x).toBe(10)
+      expect(saves).toEqual([])
+
+      for (let wait = 0; wait < 5; wait++) await waitForAutosave()
+      expect(saves).toEqual([10])
+      expect(edited).toEqual([true, false])
+      read.mockResolvedValue(newer())
+      await page.open(FILE, { key: 'design' })
+      expect(pageNames()).toEqual(['Cover', 'City map'])
+    })
+
+    test('asks for no save when exported with nothing unsaved', async () => {
+      const { page, saves } = await connectSavingPage()
+      await exportFrame(page)
+      for (let wait = 0; wait < 5; wait++) await waitForAutosave()
+      expect(saves).toEqual([])
+      expect(store.hasUnsavedChanges()).toBe(false)
+    })
+
+    test('is saved after an export once the page can keep it, though retries had ended', async () => {
+      let refusing = true
+      let asked = 0
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      vi.spyOn(figModule, 'exportFigFileStream').mockImplementation(async () =>
+        new Blob(['design']).stream()
+      )
+      const { page } = await connectPage(() => {
+        asked++
+        if (refusing) throw new Error('not-saved')
+        return {}
+      })
+      moveFrame(10)
+      for (let wait = 0; wait < 30; wait++) await waitForAutosave()
+      const beforeExport = asked
+      for (let wait = 0; wait < 30; wait++) await waitForAutosave()
+      expect(asked).toBe(beforeExport)
+      expect(store.hasUnsavedChanges()).toBe(true)
+
+      refusing = false
+      await exportFrame(page)
+      expect(store.hasUnsavedChanges()).toBe(true)
+      for (let wait = 0; wait < 30; wait++) await waitForAutosave()
+      expect(asked).toBe(beforeExport + 1)
+      expect(store.hasUnsavedChanges()).toBe(false)
+    })
+
     test('asks for no save when the design replaced was clean or its edits dropped', async () => {
       const { page, saves, encode } = await connectSavingPage()
       const encoding = createDeferred<number>()

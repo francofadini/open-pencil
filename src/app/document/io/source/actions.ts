@@ -346,6 +346,16 @@ export function createDocumentSourceActions({
     return true
   }
 
+  /**
+   * The document's file for someone who may or may not get to keep it, so it stays unsaved: a save
+   * is asked for again soon if edits are waiting for one, also when autosave had given up.
+   */
+  async function snapshotFigFile(): Promise<Uint8Array> {
+    const bytes = await exportFigFile(editor.graph, figExportOptions())
+    autosave.retryAnew()
+    return bytes
+  }
+
   /** Upload the document to storage as a new stored document and keep editing it there. */
   async function saveFigFileToStorage(location: StorageLocation): Promise<boolean> {
     const saved = await saveToNewTarget(() => {
@@ -384,6 +394,7 @@ export function createDocumentSourceActions({
     saveFigFileToPath,
     saveFigFileCopy: (write: (data: Uint8Array) => Promise<void>) =>
       saveAndTrack(() => saveFigFileCopy(write)),
+    snapshotFigFile,
     saveFigFileToStorage,
     setKeptDocumentSource,
     startWatchingCurrentFile,

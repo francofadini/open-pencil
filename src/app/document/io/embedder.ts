@@ -27,6 +27,8 @@ export interface EmbeddedDocument {
   hasUnsavedChanges: () => boolean
   saveFigFile: () => Promise<boolean>
   saveFigFileCopy: (write: (data: Uint8Array) => Promise<void>) => Promise<boolean>
+  /** The document's file, leaving its saved state as it is. */
+  snapshotFigFile: () => Promise<Uint8Array>
   setKeptDocumentSource: (keeper: DocumentKeeper) => void
 }
 
@@ -329,11 +331,14 @@ export function startEmbedderBridge<Document extends EmbeddedDocument>(
         const open = latest.value && io.isOpen(latest.value) ? latest.value : null
         if (!open) throw new Error('No document is open')
         const name = documentFileName(open.state.documentName, open.state.documentKind)
+        const fileOf = (bytes: Uint8Array) =>
+          new File([Uint8Array.from(bytes)], name, { type: 'application/octet-stream' })
+        // A page that puts newer files in the document's place may fail to keep this one, and
+        // edits counted as saved would then give way to the newer file: only its `save` counts.
+        if (io.reload) return { file: fileOf(await open.snapshotFigFile()) }
         const written: File[] = []
         await open.saveFigFileCopy(async (bytes) => {
-          written.push(
-            new File([Uint8Array.from(bytes)], name, { type: 'application/octet-stream' })
-          )
+          written.push(fileOf(bytes))
         })
         const file = written.at(0)
         if (!file) throw new Error('The document could not be saved')

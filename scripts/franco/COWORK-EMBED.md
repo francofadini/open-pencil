@@ -55,7 +55,7 @@ with `{ openpencil: 1, reply: id, result }` or `{ ..., error }`; events are
 | `create` | `{ kind: 'design' \| 'board' \| 'slides', name: string, key?: string }` | A blank document of that kind called `name`, kept by the page; the frame calls `save` with its first file at once. A key already open is only shown. |
 | `showPage` | `{ id: string }` | Only with `dock=chat`: shows that page of the document in front, fitted. An id that is not one of its pages is refused with the error `page-not-found` (`PAGE_NOT_FOUND`). |
 | `close` | `{ key: string }` | Closes that document's tab without saving. |
-| `export` | `{}` | Answers `{ file }`: the last opened or shown document as `.fig`. |
+| `export` | `{}` | Answers `{ file }`: the last opened or shown document as `.fig`, and counts it as saved. With `dock=chat` it stays unsaved ([With the chat docked below](#with-the-chat-docked-below)). |
 | `exportAs` | `{ format: 'png' \| 'jpg' \| 'pdf' \| 'svg' }` | Answers `{ file }`: what the person looks at, as the cowork Download menu makes it (`src/app/cowork/export.ts`): the selection, else the page (in a presentation the slide on screen, else the first one not skipped); PNG and JPG at 2x; a presentation's PDF has every slide, whatever is selected. The file is named after the layer when one is selected, else the document, with the format's extension (`Flyer.png`). When there is nothing to draw (an empty page) it is refused with the error `nothing-to-export` (`NOTHING_TO_EXPORT`). Unlike `export`, the document's saved state does not change. |
 | `automation` | `{ url: 'ws(s)://…', token: string }` | Connects the editor to the MCP bridge at `url` (cowork: `ws(s)://<its origin>/canvas-bridge`) with the app token. Asking again with the same url and token takes the bridge back if another editor took it (call it when your window regains focus); a different url or token replaces the connection. |
 | `publishLibrary` | `{ file: File, libraryId: string, name: string }` | Publishes the `.fig` as a library (a new revision each call), enables it in every open document and in each document opened or created later, and shows it in the Brand Kit tab (components named like a logo under Logo, the rest under Components). Answers `{ colors, colorCount, fonts, fontCount, componentCount, hasLogo }`: hex `#RRGGBB` of the first six color styles and color variables, how many there are in all, the font families its text styles and then its text layers use (each once; the text layers' from the one set largest, which the Brand Kit tab labels Titles and the next Text when the file has no text styles) and how many, how many components it publishes, and whether a component or layer is named like a logo (a word starting with "logo"). |
@@ -170,6 +170,18 @@ in this section applies.
   design's place is dropped: no `save` with the old design is posted after that `open`'s `{}`. One
   posted before the `{}` may be of the old design, so do not write it and answer it with an error;
   once the file is in it is not sent again. An edit made after the file is in is saved as ever.
+- `export` does not count as a save: with unsaved edits, `edited` stays true, and a newer file is
+  refused with `unsaved-edits`, until a `save` the editor asks for is answered `{}`. So if the
+  computer refuses the exported file, the edits are still safe.
+- After an `export` with unsaved edits, expect a `save` within about 5 s while the page runs, even
+  if you wrote the exported file and even if the editor had given up retrying a failed `save`. It
+  can arrive while the export is still being written, so write one file at a time, in the order they
+  arrive, each checked against the file time the one before left. Usually it is the same design
+  again; answer it as any `save`, and `edited: false` follows. Until then `edited: true` may be
+  about edits you already wrote, and it is not sent again for an edit made after the export.
+- An export does not start a loop: once that `save` is answered `{}`, no other comes until the next
+  edit. One answered with an error is retried after 5, 15, and 30 s, then not until the next edit or
+  `export`. A document opened without `save` stays edited after an `export`, as none is asked.
 - A file that cannot be read is answered with another error and leaves the document as it was. A
   refused `open` ignores its `node`. An empty file with `node` still only shows the layer, whatever
   is unsaved.

@@ -79,6 +79,12 @@ export function createAutosave({
     retryTimer.start()
   }
 
+  /** Tries what is not saved yet again after a while, with every retry left, unless a save is due. */
+  function retryAnew() {
+    resetRetry()
+    scheduleRetry()
+  }
+
   async function runSaves() {
     while (requestedVersion !== null) {
       if (disposed) return
@@ -146,6 +152,7 @@ export function createAutosave({
 
   return {
     requestSave,
+    retryAnew,
     disposeAutosave() {
       disposed = true
       requestedVersion = null

@@ -23,6 +23,7 @@ export function makeStubDocument(
     hasUnsavedChanges: () => false,
     saveFigFile: async () => true,
     saveFigFileCopy: async () => true,
+    snapshotFigFile: async () => new Uint8Array(),
     setKeptDocumentSource: () => undefined,
     ...overrides
   }

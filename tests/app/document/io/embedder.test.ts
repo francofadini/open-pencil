@@ -97,6 +97,8 @@ describe('startEmbedderBridge', () => {
     const file = await page.export()
     expect(file.name).toBe('Design.fig')
     expect([...new Uint8Array(await file.arrayBuffer())]).toEqual([1, 2, 3])
+    // A page that never sends newer files counts the export as a save.
+    expect(edited.value).toBe(false)
   })
 
   test('refuses an export before an open, or after its tab closed', async () => {
