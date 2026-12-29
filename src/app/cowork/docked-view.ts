@@ -1,7 +1,8 @@
 // While cowork's chat is docked under the editor, the app makes the editor shorter as the person
 // writes or chats and taller again after. A design still fitted is fitted again to each size; one
 // the person zoomed or panned keeps its scale and the point at its centre. Both follow from the
-// size alone, so the earlier size gives the earlier view back.
+// size alone, so the earlier size gives the earlier view back. The same goes for what the chat's
+// box floats over (`chatRoom`), which leaves the canvas its size.
 import { shallowRef } from 'vue'
 
 import type { Editor } from '@open-pencil/core'
@@ -101,12 +102,22 @@ export function resizeDockedCanvas(store: DockedEditor, width: number, height: n
   const before = store.getViewportSize()
   store.setViewportSize(width, height)
   if (before.width === width && before.height === height) return
+  replace(store, view, (width - before.width) / 2, (height - before.height) / 2)
+}
+
+/** Places the view once the chat's box covers `covered` pixels more of the canvas's bottom. */
+export function clearDockedCanvas(store: DockedEditor, covered: number): void {
+  replace(store, followDockedView(store), 0, -covered / 2)
+}
+
+/** Fits a fitted view again; one the person moved goes by `dx` and `dy`, which keeps its centre. */
+function replace(store: DockedEditor, view: DockedView, dx: number, dy: number): void {
   const { nudge, refit } = view
   place(view, () => {
     if (refit) {
       refit()
       if (nudge !== 0) store.pan(0, nudge)
-    } else store.pan((width - before.width) / 2, (height - before.height) / 2)
+    } else store.pan(dx, dy)
   })
   view.nudge = nudge
   dockedViewPlaced.value += 1

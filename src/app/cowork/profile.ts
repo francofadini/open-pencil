@@ -11,7 +11,7 @@ import { PAGE_DEFAULT_BACKGROUNDS } from '@open-pencil/core/constants'
 import { forceDesktopLayout } from '@open-pencil/vue/editor/viewport-kind'
 
 import { applyCoworkLocale } from '@/app/cowork/appearance'
-import { COWORK_DOCK_ROOM, coworkChatDock } from '@/app/cowork/dock'
+import { coworkChatDock, coworkDockRoom } from '@/app/cowork/dock'
 import { followDockedView } from '@/app/cowork/docked-view'
 import { coworkVisibleArea } from '@/app/cowork/keyboard'
 import type { EditorStore } from '@/app/editor/session'
@@ -102,11 +102,11 @@ function trackVisibleHeight(): void {
     const top = visible.offsetTop
     let { height } = visible
     // The docked toolbar and the chat's pill beside it cover the bottom while no keyboard does.
-    if (coworkChatDock) height = Math.min(height, window.innerHeight - COWORK_DOCK_ROOM - top)
+    if (coworkChatDock) height = Math.min(height, window.innerHeight - coworkDockRoom.value - top)
     document.documentElement.style.setProperty('--cowork-visible-height', `${height}px`)
     coworkVisibleArea.value = { top, bottom: top + height }
   }
-  update()
+  watch(coworkDockRoom, update, { immediate: true })
   useEventListener(visible, 'resize', update)
   useEventListener(visible, 'scroll', update)
 }

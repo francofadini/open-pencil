@@ -4,6 +4,7 @@ import { createEditor } from '@open-pencil/core'
 import { SceneGraph } from '@open-pencil/scene-graph'
 
 import {
+  clearDockedCanvas,
   followDockedView,
   keepFittedOnLayer,
   nudgeDockedView,
@@ -66,6 +67,28 @@ describe('the view over cowork’s docked chat', () => {
     expect(centre().y).toBeCloseTo(before.centre.y)
     resizeDockedCanvas(editor, ...TALL)
     expect(view()).toEqual(before.view)
+  })
+
+  test('a chat box over the canvas fits a fitted design above it', () => {
+    const { editor, view } = openDesign()
+    const before = { view: view(), chrome: editor.getViewportChrome() }
+    editor.setViewportChrome({ ...before.chrome, bottom: before.chrome.bottom + 100 })
+    clearDockedCanvas(editor, 100)
+    expect(view()).toEqual(editor.viewportFitted())
+    expect(view()).not.toEqual(before.view)
+    editor.setViewportChrome(before.chrome)
+    clearDockedCanvas(editor, -100)
+    expect(view()).toEqual(before.view)
+  })
+
+  test('a chat box over the canvas moves a view the person moved by half of it', () => {
+    const { editor, view } = openDesign()
+    editor.applyZoom(-100, 50, 80)
+    const before = view()
+    clearDockedCanvas(editor, 100)
+    expect(view()).toEqual({ ...before, panY: before.panY - 50 })
+    clearDockedCanvas(editor, -100)
+    expect(view()).toEqual(before)
   })
 
   test('the same size again leaves the view alone', () => {

@@ -54,6 +54,7 @@ with `{ openpencil: 1, reply: id, result }` or `{ ..., error }`; events are
 | `open` | `{ file: File, save?: boolean, key?: string, node?: string, discard?: boolean \| 'exported' }` | Opens the file. With `key` (cowork: the project-relative path, e.g. `.canvas/flyer.fig`) the document gets its own hidden tab; opening a key already open only shows it (the file is not read again), so the page may send an empty `File` then; an empty file for a key the frame does not have open (after a reload, say) is refused with the error `not-open` (`DOCUMENT_NOT_OPEN`, the `EmbedRequestError`'s `message`): send the real file. With `dock=chat` a file sent for a key already open is read again, or refused with `unsaved-edits` when the person's edits were kept instead, which `discard` drops ([With the chat docked below](#with-the-chat-docked-below)). With `save`, its saves go to the page's `save`, and keyed documents autosave about 3 s after the last edit. `node` is a layer to show ([Opening on a layer](#opening-on-a-layer)). |
 | `create` | `{ kind: 'design' \| 'board' \| 'slides', name: string, key?: string }` | A blank document of that kind called `name`, kept by the page; the frame calls `save` with its first file at once. A key already open is only shown. |
 | `showPage` | `{ id: string }` | Only with `dock=chat`: shows that page of the document in front, fitted. An id that is not one of its pages is refused with the error `page-not-found` (`PAGE_NOT_FOUND`). |
+| `chatRoom` | `{ height: number }` | Only with `dock=chat`: how many pixels of the page's bottom the app's message box floats over ([With the chat docked below](#with-the-chat-docked-below)). |
 | `close` | `{ key: string }` | Closes that document's tab without saving. |
 | `export` | `{}` | Answers `{ file }`: the last opened or shown document as `.fig`, and counts it as saved. With `dock=chat` it stays unsaved ([With the chat docked below](#with-the-chat-docked-below)). |
 | `exportAs` | `{ format: 'png' \| 'jpg' \| 'pdf' \| 'svg' }` | Answers `{ file }`: what the person looks at, as the cowork Download menu makes it (`src/app/cowork/export.ts`): the selection, else the page (in a presentation the slide on screen, else the first one not skipped); PNG and JPG at 2x; a presentation's PDF has every slide, whatever is selected. The file is named after the layer when one is selected, else the document, with the format's extension (`Flyer.png`). When there is nothing to draw (an empty page) it is refused with the error `nothing-to-export` (`NOTHING_TO_EXPORT`). Unlike `export`, the document's saved state does not change. |
@@ -135,6 +136,10 @@ in this section applies.
   8 px above the page's, 118 px wide and 44 px tall. The page keeps its bottom 52 px clear, across
   its whole width, of fitted designs and comment cards, so the pill goes to the toolbar's right,
   from 128 px plus a gap. The page adds no safe area of its own.
+- To let the box float over the page instead, make the WebView reach under it and send `chatRoom`
+  with how much of the page it covers, after `ready` and on each change. The toolbar, the clear
+  strip, fitted designs, and comment cards all move up by it, and the canvas still draws behind the
+  box; a view the person moved keeps its scale and the point at the centre of what is free.
 - Make the WebView shorter or taller at will, also animated. A design still fitted is fitted again,
   whole, to each size (a layer opened with `node` likewise); one the person zoomed or panned keeps
   its scale and the point at its centre. The earlier size gives the earlier view back.

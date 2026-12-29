@@ -4,7 +4,8 @@ import { NOTHING_TO_EXPORT, PAGE_NOT_FOUND } from '@open-pencil/embed'
 import { connectAutomation } from '@/app/automation/bridge/server'
 import { applyCoworkAppearance } from '@/app/cowork/appearance'
 import { enableBrandKit, onBrandKitFileAsked, publishBrandKit } from '@/app/cowork/brand-kit'
-import { coworkChatDock } from '@/app/cowork/dock'
+import { coworkChatDock, coworkChatRoom, coworkDockFitRoom } from '@/app/cowork/dock'
+import { clearDockedCanvas } from '@/app/cowork/docked-view'
 import { coworkExportFile } from '@/app/cowork/export'
 import { coworkPersonName } from '@/app/cowork/identity'
 import { coworkPagesOf, localizedPageName, showCoworkPage } from '@/app/cowork/pages'
@@ -44,6 +45,18 @@ async function withBrandKit(store: EditorStore): Promise<EditorStore> {
 /** Shows a page the app picked from the `pages` it was told. */
 async function showPage({ id }: { id: string }) {
   if (!(await showCoworkPage(getActiveStore(), id))) throw new Error(PAGE_NOT_FOUND)
+  return {}
+}
+
+/** Keeps the design and the tools clear of the app's message box, which floats over `height`. */
+function chatRoom({ height }: { height: number }) {
+  const covered = height - coworkChatRoom.value
+  if (covered === 0) return {}
+  coworkChatRoom.value = height
+  for (const store of openDocuments()) {
+    store.setViewportChrome(coworkDockFitRoom.value)
+    clearDockedCanvas(store, covered)
+  }
   return {}
 }
 
@@ -123,7 +136,8 @@ export function coworkEmbedderIo(): EmbedderIo<EditorStore> {
         return { file }
       },
       // Only the app that draws the chat below lists the pages itself.
-      showPage: coworkChatDock ? showPage : undefined
+      showPage: coworkChatDock ? showPage : undefined,
+      chatRoom: coworkChatDock ? chatRoom : undefined
     },
     onOpenBrandKit: onBrandKitFileAsked
   }

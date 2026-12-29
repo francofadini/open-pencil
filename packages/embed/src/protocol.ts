@@ -96,6 +96,8 @@ export const frameMethods = {
   },
   /** Shows the page `id` of the document in front, fitted; refused with `PAGE_NOT_FOUND`. */
   showPage: { params: v.object({ id: v.string() }), result: noResultSchema },
+  /** Keeps `height` pixels of the page's bottom clear for the app's message box floating there. */
+  chatRoom: { params: v.object({ height: v.number() }), result: noResultSchema },
   /** Closes the document the page opened or created with `key`, without saving it again. */
   close: { params: v.object({ key: v.string() }), result: noResultSchema },
   /**

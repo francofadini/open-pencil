@@ -10,7 +10,7 @@ import { useMessages } from '@open-pencil/vue/i18n'
 
 import { commentPreview } from '@/app/comments/format'
 import { useComments } from '@/app/comments/use'
-import { COWORK_DOCK_ROOM, coworkChatDock } from '@/app/cowork/dock'
+import { coworkChatDock, coworkDockRoom } from '@/app/cowork/dock'
 import { dockedViewPlaced, nudgeDockedView, returnNudgedView } from '@/app/cowork/docked-view'
 import { coworkVisibleArea, panToFitCard } from '@/app/cowork/keyboard'
 import { coworkPhone, coworkProfile } from '@/app/cowork/profile'
@@ -46,15 +46,17 @@ const { canvasEl, drawn = null } = defineProps<{
 const CARD_GAP = 8
 /** Room a card keeps from the edges of what is visible. */
 const CARD_COLLISION_PADDING = 8
-/** Cards also keep clear of the strip cowork's docked toolbar and chat pill take. */
-const cardCollisionPadding = coworkChatDock
-  ? {
-      top: CARD_COLLISION_PADDING,
-      right: CARD_COLLISION_PADDING,
-      bottom: CARD_COLLISION_PADDING + COWORK_DOCK_ROOM,
-      left: CARD_COLLISION_PADDING
-    }
-  : CARD_COLLISION_PADDING
+/** Cards also keep clear of what cowork's docked toolbar and chat take. */
+const cardCollisionPadding = computed(() =>
+  coworkChatDock
+    ? {
+        top: CARD_COLLISION_PADDING,
+        right: CARD_COLLISION_PADDING,
+        bottom: CARD_COLLISION_PADDING + coworkDockRoom.value,
+        left: CARD_COLLISION_PADDING
+      }
+    : CARD_COLLISION_PADDING
+)
 
 const store = useEditorStore()
 const comments = useComments()

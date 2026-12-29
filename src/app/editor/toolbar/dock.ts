@@ -49,9 +49,9 @@ export function toolbarChrome(side: ToolbarSide | null): ViewportInsets {
 export function useToolbarCanvasRoom(
   store: EditorStore,
   dock: MaybeRefOrGetter<ToolbarDock>,
-  room?: ViewportInsets
+  room?: MaybeRefOrGetter<ViewportInsets>
 ) {
-  watchEffect(() => store.setViewportChrome(room ?? toolbarChrome(toValue(dock).side)))
+  watchEffect(() => store.setViewportChrome(toValue(room) ?? toolbarChrome(toValue(dock).side)))
   onScopeDispose(() => store.setViewportChrome(toolbarChrome(null)))
   watch(
     () => toValue(dock),
