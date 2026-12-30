@@ -40,8 +40,7 @@ const {
   toolLabels,
   toolShortcuts,
   ui,
-  toolsOnly = false,
-  corner
+  toolsOnly = false
 } = defineProps<{
   tools: EditorToolDef[]
   activeTool: Tool
@@ -52,8 +51,6 @@ const {
   ui?: ToolbarUI
   /** Only the tools, without the Edit and Arrange pages or the buttons that page to them. */
   toolsOnly?: boolean
-  /** Sits in the screen's bottom left corner, this many pixels in, instead of centred above it. */
-  corner?: { left: number; bottom: number }
 }>()
 
 const toolbar = tv(toolbarTheme)
@@ -193,12 +190,10 @@ function navigationClass(disabled: boolean) {
     ref="dock"
     data-test-id="mobile-toolbar"
     data-canvas-obstacle
-    class="fixed z-20 flex items-center gap-1.5"
-    :class="{ 'left-1/2 -translate-x-1/2': !corner }"
+    class="fixed left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5"
     :style="{
       maxWidth: `calc(100vw - ${DOCK_MARGIN_REM}rem)`,
-      left: corner && `${corner.left}px`,
-      bottom: corner ? `${corner.bottom}px` : `calc(3.5rem + env(safe-area-inset-bottom) + 0.75rem)`
+      bottom: `calc(3.5rem + env(safe-area-inset-bottom) + 0.75rem)`
     }"
   >
     <motion.button

@@ -394,6 +394,16 @@ describe('useEditorKeyboard', () => {
     expect(editor.state.activeTool).toBe('SELECT')
   })
 
+  test('Escape returns to Hand when the host does not offer Move', () => {
+    const editor = mountKeyboard()
+    editor.setHostRestrictions({ tools: new Set(['HAND', 'COMMENT']) })
+    expect(editor.state.activeTool).toBe('HAND')
+    editor.setTool('COMMENT')
+    expect(editor.state.activeTool).toBe('COMMENT')
+    press('Escape', { key: 'Escape' })
+    expect(editor.state.activeTool).toBe('HAND')
+  })
+
   test('leaves keys pressed in a focused scroll area to it', () => {
     const editor = mountKeyboard()
     const rect = editor.createShape('RECTANGLE', 0, 0, 40, 40)

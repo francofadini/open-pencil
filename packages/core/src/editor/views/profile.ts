@@ -184,10 +184,14 @@ export function resolveEditorProfile(state: EditorProfileInputs): EditorProfile 
 }
 
 /**
- * The tool, if the profile offers it, or Move: a tool the profile stops offering, as when a
- * document opens as a board, turns into one, or goes read-only, gives way to Move.
+ * The tool, if the profile offers it, or Move (else Hand, or the first tool offered): a tool the
+ * profile stops offering, as when a document opens as a board, turns into one, goes read-only, or
+ * is restricted by its host, gives way to an offered one.
  */
 export function offeredTool(state: EditorProfileInputs, tool: Tool): Tool {
   const { tools } = resolveEditorProfile(state)
-  return !tools || tools.has(tool) ? tool : 'SELECT'
+  if (!tools || tools.has(tool)) return tool
+  if (tools.has('SELECT')) return 'SELECT'
+  if (tools.has('HAND')) return 'HAND'
+  return tools.values().next().value ?? 'SELECT'
 }

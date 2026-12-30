@@ -3,7 +3,7 @@ import { useElementSize } from '@vueuse/core'
 import { clamp } from 'es-toolkit'
 import { SplitterGroup, SplitterPanel, SplitterResizeHandle } from 'reka-ui'
 import { tv } from 'tailwind-variants'
-import { computed, ref, useTemplateRef } from 'vue'
+import { computed, ref, useTemplateRef, watchEffect } from 'vue'
 
 import { resolveEditorProfile } from '@open-pencil/core'
 import { formatShortcut } from '@open-pencil/vue/editor/commands'
@@ -11,7 +11,7 @@ import { useViewportKind } from '@open-pencil/vue/editor/viewport-kind'
 import { useMessages } from '@open-pencil/vue/i18n'
 
 import { floatingChatOpen, propertiesTab } from '@/app/ai/chat/panel'
-import { coworkChatDock } from '@/app/cowork/dock'
+import { coworkChatDock, coworkDockFitRoom } from '@/app/cowork/dock'
 import {
   coworkPanelHidden,
   coworkPanelSize,
@@ -59,6 +59,9 @@ const showChrome = appRuntimeConfig.showChrome
 const { tab } = defineProps<{ tab: Tab }>()
 const store = tab.store
 provideTabEditorStore(store)
+if (coworkChatDock) {
+  watchEffect(() => store.setViewportChrome(coworkDockFitRoom.value))
+}
 const { isMobile } = useViewportKind()
 /** Whether the AI chat floats over the canvas while the panels are hidden; Toggle AI chat opens it too. */
 const floatingChat = floatingChatOpen(store)
@@ -211,7 +214,10 @@ const { pending: roomPending } = useRoomActions()
             <CanvasSplitRoot />
             <ActiveRoomOverlay />
             <EditorToolbar
-              v-if="showPanels || (toolsStay && !canvasAlone) || (coworkProfile && !canvasAlone)"
+              v-if="
+                !coworkChatDock &&
+                (showPanels || (toolsStay && !canvasAlone) || (coworkProfile && !canvasAlone))
+              "
             />
             <CoworkFloatingControls
               v-if="coworkProfile && !canvasAlone && (coworkPanelHidden || !showPanels)"
@@ -327,7 +333,7 @@ const { pending: roomPending } = useRoomActions()
       <ActiveRoomOverlay />
       <!-- cowork's phone app keeps undo, sharing, and the file to itself, as its side panel does. -->
       <MobileHud v-if="!coworkProfile" />
-      <EditorToolbar />
+      <EditorToolbar v-if="!coworkChatDock" />
     </div>
     <!-- With cowork's chat docked below, the app lists the pages itself. -->
     <MobileDrawer v-if="!coworkChatDock" />

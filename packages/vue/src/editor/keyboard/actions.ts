@@ -1,4 +1,4 @@
-import { opacityFromBuffer, type Editor } from '@open-pencil/core'
+import { offeredTool, opacityFromBuffer, type Editor } from '@open-pencil/core'
 import { generatedFrameText } from '@open-pencil/scene-graph/generated'
 import { randomHex } from '@open-pencil/std/random'
 
@@ -71,7 +71,7 @@ export function createEditorKeyActions({ editor, runCommand }: EditorKeyActionsO
     }
     // Esc leaves the eyedropper without touching the selection or a waiting color picker.
     if (editor.state.activeTool === 'EYEDROPPER') {
-      editor.setTool('SELECT')
+      editor.setTool(offeredTool(editor.state, 'SELECT'))
       return
     }
     if (editor.state.nodeEditState) {
@@ -91,7 +91,7 @@ export function createEditorKeyActions({ editor, runCommand }: EditorKeyActionsO
     // Figma's Escape clears the selection at any depth; Shift+Enter is the way up a level.
     editor.exitContainers()
     editor.clearSelection()
-    editor.setTool('SELECT')
+    editor.setTool(offeredTool(editor.state, 'SELECT'))
   }
 
   function toggleAutoLayout() {

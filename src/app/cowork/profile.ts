@@ -11,7 +11,7 @@ import { PAGE_DEFAULT_BACKGROUNDS } from '@open-pencil/core/constants'
 import { forceDesktopLayout } from '@open-pencil/vue/editor/viewport-kind'
 
 import { applyCoworkLocale } from '@/app/cowork/appearance'
-import { coworkChatDock, coworkDockRoom } from '@/app/cowork/dock'
+import { coworkChatDock, coworkDockFitRoom, coworkDockRoom } from '@/app/cowork/dock'
 import { followDockedView } from '@/app/cowork/docked-view'
 import { coworkVisibleArea } from '@/app/cowork/keyboard'
 import type { EditorStore } from '@/app/editor/session'
@@ -30,6 +30,9 @@ export const coworkPhone = coworkProfile && appRuntimeConfig.layout === 'phone'
 
 /** The only tools cowork offers: moving, panning, and leaving comments for the assistant. */
 export const COWORK_TOOLS: ReadonlySet<Tool> = new Set<Tool>(['SELECT', 'HAND', 'COMMENT'])
+
+/** With cowork's chat docked on the phone, the person only pans or leaves comments. */
+export const COWORK_DOCK_TOOLS: ReadonlySet<Tool> = new Set<Tool>(['HAND', 'COMMENT'])
 
 /** Whether the person hid the left panel; undo, redo, and showing it again then float. */
 export const coworkPanelHidden = shallowRef(false)
@@ -101,7 +104,7 @@ function trackVisibleHeight(): void {
   const update = () => {
     const top = visible.offsetTop
     let { height } = visible
-    // The docked toolbar and the chat's pill beside it cover the bottom while no keyboard does.
+    // The docked chat covers the bottom while no keyboard does.
     if (coworkChatDock) height = Math.min(height, window.innerHeight - coworkDockRoom.value - top)
     document.documentElement.style.setProperty('--cowork-visible-height', `${height}px`)
     coworkVisibleArea.value = { top, bottom: top + height }
@@ -115,9 +118,18 @@ function trackVisibleHeight(): void {
  * Leaves `store` with only what cowork offers: its tools, no component chrome, and, on a phone,
  * no rulers, since a swipe from the screen's edge would drag a guide out of them.
  */
-export function shapeCoworkDocument(store: EditorStore, phone = coworkPhone): void {
-  if (store.state.hostRestrictions.tools !== COWORK_TOOLS) {
-    store.setHostRestrictions({ tools: COWORK_TOOLS })
+export function shapeCoworkDocument(
+  store: EditorStore,
+  phone = coworkPhone,
+  dock = coworkChatDock
+): void {
+  const tools = dock ? COWORK_DOCK_TOOLS : COWORK_TOOLS
+  if (store.state.hostRestrictions.tools !== tools) {
+    store.setHostRestrictions({ tools })
+  }
+  if (dock) {
+    store.setTool('HAND')
+    store.setViewportChrome(coworkDockFitRoom.value)
   }
   if (phone) store.state.showRulers = false
   // Designs show clean, without the component borders and labels an editor draws.
@@ -146,7 +158,7 @@ export function startCoworkProfile(): void {
       if (coworkChatDock) followDockedView(store)
       shapeCoworkDocument(store)
     },
-    { immediate: true }
+    { immediate: true, flush: 'sync' }
   )
   watch(
     [() => activeTab.value?.store, () => activeTab.value?.store.state.pageColor, resolvedAppTheme],

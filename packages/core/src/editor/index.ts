@@ -100,6 +100,7 @@ export {
   canvasRootId,
   EDIT_VIEW,
   NO_HOST_RESTRICTIONS,
+  offeredTool,
   resolveEditorProfile,
   stagedSlide
 } from './views'

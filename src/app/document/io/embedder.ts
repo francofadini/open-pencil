@@ -35,7 +35,14 @@ export interface EmbeddedDocument {
 /** Requests a host answers beyond opening and exporting, such as the cowork profile's. */
 export type EmbedderExtras = Pick<
   EmbedHandlers<FrameMethods>,
-  'automation' | 'publishLibrary' | 'appearance' | 'identity' | 'exportAs' | 'showPage' | 'chatRoom'
+  | 'automation'
+  | 'publishLibrary'
+  | 'appearance'
+  | 'identity'
+  | 'exportAs'
+  | 'showPage'
+  | 'chatRoom'
+  | 'setTool'
 >
 
 export interface EmbedderOpenOptions<Document extends EmbeddedDocument> {
@@ -50,6 +57,9 @@ export interface EmbedderOpenOptions<Document extends EmbeddedDocument> {
 
 /** A document's pages in order, and the one on screen. */
 export type EmbeddedPages = Omit<v.InferOutput<FrameEvents['pages']>, 'key'>
+
+/** The active tool of a docked phone editor (`hand` or `comment`). */
+export type EmbeddedTool = v.InferOutput<FrameEvents['tool']>['tool']
 
 export interface EmbedderIo<Document extends EmbeddedDocument> {
   open: (file: File, options?: EmbedderOpenOptions<Document>) => Promise<Document>
@@ -82,6 +92,11 @@ export interface EmbedderIo<Document extends EmbeddedDocument> {
    * are still loading. Without it, the page is not told them.
    */
   pagesOf?: (document: Document) => EmbeddedPages | null
+  /**
+   * The document's active tool, read reactively, for a page that draws the tool control itself.
+   * Without it, the page is not told the tool.
+   */
+  toolOf?: (document: Document) => EmbeddedTool
   /** An empty document of `kind` called `name`, in a tab of its own; without it, `create` is refused. */
   create?: (
     kind: DocumentKind,
@@ -406,6 +421,26 @@ export function startEmbedderBridge<Document extends EmbeddedDocument>(
       connection.tell('pages', { ...shown.pages, key: embedKeyOf(shown.document) })
     }
   )
+  /** The tool the page was told last, so the same one is not repeated. */
+  let toldTool: EmbeddedTool | null = null
+  const stopWatchingTool = io.toolOf
+    ? watch(
+        () => {
+          const document = latest.value
+          return document ? (io.toolOf?.(document) ?? null) : null
+        },
+        (tool) => {
+          if (!tool) {
+            toldTool = null
+            return
+          }
+          if (tool === toldTool) return
+          toldTool = tool
+          connection.tell('tool', { tool })
+        },
+        { immediate: true }
+      )
+    : undefined
   const stopHearingBrandKit = io.onOpenBrandKit?.(() => connection.tell('openBrandKit', {}))
 
   return () => {
@@ -416,6 +451,7 @@ export function startEmbedderBridge<Document extends EmbeddedDocument>(
     }
     closingWhileOpening.clear()
     stopWatchingPages()
+    stopWatchingTool?.()
     stopHearingBrandKit?.()
     connection.close()
   }

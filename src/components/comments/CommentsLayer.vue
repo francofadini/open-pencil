@@ -46,7 +46,7 @@ const { canvasEl, drawn = null } = defineProps<{
 const CARD_GAP = 8
 /** Room a card keeps from the edges of what is visible. */
 const CARD_COLLISION_PADDING = 8
-/** Cards also keep clear of what cowork's docked toolbar and chat take. */
+/** Cards also keep clear of what cowork's docked chat takes. */
 const cardCollisionPadding = computed(() =>
   coworkChatDock
     ? {

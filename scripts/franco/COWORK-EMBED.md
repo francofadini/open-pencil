@@ -55,6 +55,7 @@ with `{ openpencil: 1, reply: id, result }` or `{ ..., error }`; events are
 | `create` | `{ kind: 'design' \| 'board' \| 'slides', name: string, key?: string }` | A blank document of that kind called `name`, kept by the page; the frame calls `save` with its first file at once. A key already open is only shown. |
 | `showPage` | `{ id: string }` | Only with `dock=chat`: shows that page of the document in front, fitted. An id that is not one of its pages is refused with the error `page-not-found` (`PAGE_NOT_FOUND`). |
 | `chatRoom` | `{ height: number }` | Only with `dock=chat`: how many pixels of the page's bottom the app's message box floats over ([With the chat docked below](#with-the-chat-docked-below)). |
+| `setTool` | `{ tool: 'hand' \| 'comment' }` | Only with `dock=chat`: switches the active tool between panning (`hand`) and leaving comments (`comment`). |
 | `close` | `{ key: string }` | Closes that document's tab without saving. |
 | `export` | `{}` | Answers `{ file }`: the last opened or shown document as `.fig`, and counts it as saved. With `dock=chat` it stays unsaved ([With the chat docked below](#with-the-chat-docked-below)). |
 | `exportAs` | `{ format: 'png' \| 'jpg' \| 'pdf' \| 'svg' }` | Answers `{ file }`: what the person looks at, as the cowork Download menu makes it (`src/app/cowork/export.ts`): the selection, else the page (in a presentation the slide on screen, else the first one not skipped); PNG and JPG at 2x; a presentation's PDF has every slide, whatever is selected. The file is named after the layer when one is selected, else the document, with the format's extension (`Flyer.png`). When there is nothing to draw (an empty page) it is refused with the error `nothing-to-export` (`NOTHING_TO_EXPORT`). Unlike `export`, the document's saved state does not change. |
@@ -72,6 +73,7 @@ with `{ openpencil: 1, reply: id, result }` or `{ ..., error }`; events are
 | event `opened` | `{ name: string, key?: string }` | A document is shown. |
 | event `edited` | `{ edited: boolean, key?: string }` | That document has, or no longer has, unsaved edits. |
 | event `pages` | `{ pages: [{ id: string, name: string }], current: string, key?: string }` | Only with `dock=chat`: the pages of the document in front, in order, and the one on screen. |
+| event `tool` | `{ tool: 'hand' \| 'comment' }` | Only with `dock=chat`: the active tool of the document in front, once a document opens and each time it changes. |
 | event `openBrandKit` | `{}` | The person clicked "Open the Brand Kit" in the Brand Kit tab. |
 
 ### Opening on a layer
@@ -129,17 +131,17 @@ http://127.0.0.1:<port>/canvas-editor/?embedder=cowork-phone%3A%2F%2Fapp&profile
 #### With the chat docked below
 
 `&dock=chat`, valid only with `profile=cowork&layout=phone`, is for an app that draws its chat's
-message box under the WebView and a pill over the WebView's bottom right corner. Without it nothing
-in this section applies.
+message box under or over the WebView's bottom edge and its own native Comment button. Without it
+nothing in this section applies.
 
-- There is no drawer. The toolbar is in the bottom left corner: 10 px from the left, its bottom
-  8 px above the page's, 118 px wide and 44 px tall. The page keeps its bottom 52 px clear, across
-  its whole width, of fitted designs and comment cards, so the pill goes to the toolbar's right,
-  from 128 px plus a gap. The page adds no safe area of its own.
-- To let the box float over the page instead, make the WebView reach under it and send `chatRoom`
-  with how much of the page it covers, after `ready` and on each change. The toolbar, the clear
-  strip, fitted designs, and comment cards all move up by it, and the canvas still draws behind the
-  box; a view the person moved keeps its scale and the point at the centre of what is free.
+- There is no drawer and no bottom floating toolbar. The page adds no safe area of its own.
+- To let the box float over the page, make the WebView reach under it and send `chatRoom` with how
+  much of the page it covers, after `ready` and on each change. Only that height is reserved at the
+  bottom: fitted designs and comment cards move up by `chatRoom`, and the canvas still draws behind
+  the box; a view the person moved keeps its scale and the point at the centre of what is free.
+- The editor starts in `hand` (pan) mode on every opened, created, or switched document and never
+  falls back to `select` (even on Escape). Use `setTool` (`'hand'` or `'comment'`) from the native
+  Comment button to toggle comment mode, and follow the `tool` event to keep the button in sync.
 - Make the WebView shorter or taller at will, also animated. A design still fitted is fitted again,
   whole, to each size (a layer opened with `node` likewise); one the person zoomed or panned keeps
   its scale and the point at its centre. The earlier size gives the earlier view back.
@@ -203,8 +205,8 @@ in this section applies.
 - A file that cannot be read is answered with another error and leaves the document as it was. A
   refused `open` ignores its `node`. An empty file with `node` still only shows the layer, whatever
   is unsaved.
-- Opening a comment card may move the design up to keep the card above the keyboard and the
-  toolbar; closing it puts the design back.
+- Opening a comment card may move the design up to keep the card above the keyboard and the chat
+  box; closing it puts the design back.
 
 An agent's calls leave the person's selection as it was, so what the assistant drew does not stay
 selected in the person's view. Agents' calls that name no document go, as upstream, to the document that agent session last

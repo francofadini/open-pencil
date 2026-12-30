@@ -226,6 +226,19 @@ describe('document kinds', () => {
     expect(resolveEditorProfile(editor.state).toolKeys).toEqual({ V: 'SELECT', H: 'HAND' })
   })
 
+  test('a host that does not offer Move falls back to Hand and refuses Move', () => {
+    const editor = createEditor()
+    editor.setHostRestrictions({ tools: new Set(['HAND', 'COMMENT']) })
+    expect(editor.state.activeTool).toBe('HAND')
+    editor.setTool('SELECT')
+    expect(editor.state.activeTool).toBe('HAND')
+    editor.setTool('COMMENT')
+    expect(editor.state.activeTool).toBe('COMMENT')
+    editor.setTool('SELECT')
+    expect(editor.state.activeTool).toBe('COMMENT')
+    expect(resolveEditorProfile(editor.state).toolKeys).toEqual({ H: 'HAND', C: 'COMMENT' })
+  })
+
   test('a pen path in progress is kept when the host stops offering the pen', () => {
     const editor = createEditor()
     editor.setTool('PEN')

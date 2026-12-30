@@ -1,4 +1,4 @@
-import { createDocumentGraph } from '@open-pencil/core'
+import { createDocumentGraph, type Tool } from '@open-pencil/core'
 import { NOTHING_TO_EXPORT, PAGE_NOT_FOUND } from '@open-pencil/embed'
 
 import { connectAutomation } from '@/app/automation/bridge/server'
@@ -12,7 +12,7 @@ import { coworkPagesOf, localizedPageName, showCoworkPage } from '@/app/cowork/p
 import { reloadCoworkDocument } from '@/app/cowork/reload'
 import { fitPageToViewport } from '@/app/document/io/browser'
 import { embedKeyOf } from '@/app/document/io/embed-keys'
-import type { EmbedderIo } from '@/app/document/io/embedder'
+import type { EmbeddedTool, EmbedderIo } from '@/app/document/io/embedder'
 import type { EditorStore } from '@/app/editor/session'
 import {
   closeTab,
@@ -48,7 +48,22 @@ async function showPage({ id }: { id: string }) {
   return {}
 }
 
-/** Keeps the design and the tools clear of the app's message box, which floats over `height`. */
+const DOCK_TOOLS: Record<EmbeddedTool, Tool> = {
+  hand: 'HAND',
+  comment: 'COMMENT'
+}
+
+/** The active tool of a docked phone editor (`hand` or `comment`). */
+export function coworkToolOf(store: Pick<EditorStore, 'state'>): EmbeddedTool {
+  return store.state.activeTool === 'COMMENT' ? 'comment' : 'hand'
+}
+
+/** Switches the active tool in a docked phone editor (`hand` or `comment`). */
+export function setCoworkTool(store: Pick<EditorStore, 'setTool'>, tool: EmbeddedTool): void {
+  store.setTool(DOCK_TOOLS[tool])
+}
+
+/** Keeps the design clear of the app's message box, which floats over `height`. */
 function chatRoom({ height }: { height: number }) {
   const covered = height - coworkChatRoom.value
   if (covered === 0) return {}
@@ -57,6 +72,12 @@ function chatRoom({ height }: { height: number }) {
     store.setViewportChrome(coworkDockFitRoom.value)
     clearDockedCanvas(store, covered)
   }
+  return {}
+}
+
+/** Picks the active tool from the app's native Comment toggle (`hand` or `comment`). */
+function setTool({ tool }: { tool: EmbeddedTool }) {
+  setCoworkTool(getActiveStore(), tool)
   return {}
 }
 
@@ -89,6 +110,7 @@ export function coworkEmbedderIo(): EmbedderIo<EditorStore> {
     focus: showOpenDocument,
     reload: coworkChatDock ? reloadCoworkDocument : undefined,
     pagesOf: coworkChatDock ? coworkPagesOf : undefined,
+    toolOf: coworkChatDock ? coworkToolOf : undefined,
     async create(kind, name, options) {
       // A new document's page is the gray Figma starts a design on, whichever theme cowork shows.
       const graph = createDocumentGraph(kind, 'light')
@@ -135,9 +157,10 @@ export function coworkEmbedderIo(): EmbedderIo<EditorStore> {
         if (!file) throw new Error(NOTHING_TO_EXPORT)
         return { file }
       },
-      // Only the app that draws the chat below lists the pages itself.
+      // Only the app that draws the chat below lists the pages and tool control itself.
       showPage: coworkChatDock ? showPage : undefined,
-      chatRoom: coworkChatDock ? chatRoom : undefined
+      chatRoom: coworkChatDock ? chatRoom : undefined,
+      setTool: coworkChatDock ? setTool : undefined
     },
     onOpenBrandKit: onBrandKitFileAsked
   }

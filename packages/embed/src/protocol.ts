@@ -11,6 +11,8 @@ const noResultSchema = v.optional(v.object({}), {})
  * created with one is a tab of its own, and every save and event about it carries it.
  */
 const keySchema = v.optional(v.string())
+/** The tools a docked phone host can switch between (`hand` to pan, `comment` to comment). */
+const dockToolSchema = v.picklist(['hand', 'comment'])
 
 /** The error `open` answers when the page sends an empty file for a key the frame does not have. */
 export const DOCUMENT_NOT_OPEN = 'not-open'
@@ -98,6 +100,8 @@ export const frameMethods = {
   showPage: { params: v.object({ id: v.string() }), result: noResultSchema },
   /** Keeps `height` pixels of the page's bottom clear for the app's message box floating there. */
   chatRoom: { params: v.object({ height: v.number() }), result: noResultSchema },
+  /** Picks the active tool in a docked phone editor (`hand` to pan, `comment` to comment). */
+  setTool: { params: v.object({ tool: dockToolSchema }), result: noResultSchema },
   /** Closes the document the page opened or created with `key`, without saving it again. */
   close: { params: v.object({ key: v.string() }), result: noResultSchema },
   /**
@@ -181,6 +185,11 @@ export const frameEvents = {
     current: v.string(),
     key: keySchema
   }),
+  /**
+   * The active tool of the document shown (`hand` or `comment`), once a document opens and each
+   * time it changes; a frame with a toolbar of its own does not say it.
+   */
+  tool: v.object({ tool: dockToolSchema }),
   /** The person asked to open the Brand Kit's own file, which the page keeps. */
   openBrandKit: v.object({})
 } satisfies EventSpecs
