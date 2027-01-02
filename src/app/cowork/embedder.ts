@@ -42,7 +42,7 @@ async function withBrandKit(store: EditorStore): Promise<EditorStore> {
   return store
 }
 
-/** Shows a page the app picked from the `pages` it was told. */
+/** Shows a page, or a slide, the app picked from the `pages` it was told. */
 async function showPage({ id }: { id: string }) {
   if (!(await showCoworkPage(getActiveStore(), id))) throw new Error(PAGE_NOT_FOUND)
   return {}
@@ -157,7 +157,7 @@ export function coworkEmbedderIo(): EmbedderIo<EditorStore> {
         if (!file) throw new Error(NOTHING_TO_EXPORT)
         return { file }
       },
-      // Only the app that draws the chat below lists the pages and tool control itself.
+      // Only the app that draws the chat below has its own page list and tool control.
       showPage: coworkChatDock ? showPage : undefined,
       chatRoom: coworkChatDock ? chatRoom : undefined,
       setTool: coworkChatDock ? setTool : undefined

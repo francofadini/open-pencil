@@ -55,7 +55,7 @@ export interface EmbedderOpenOptions<Document extends EmbeddedDocument> {
   node?: string
 }
 
-/** A document's pages in order, and the one on screen. */
+/** A document's pages, or a presentation's slides, in order, and the one on screen. */
 export type EmbeddedPages = Omit<v.InferOutput<FrameEvents['pages']>, 'key'>
 
 /** The active tool of a docked phone editor (`hand` or `comment`). */
@@ -88,8 +88,8 @@ export interface EmbedderIo<Document extends EmbeddedDocument> {
     options: { discard: boolean; hasEdits: () => boolean }
   ) => Promise<void>
   /**
-   * The document's pages, read reactively, for a page that lists them itself; null while they
-   * are still loading. Without it, the page is not told them.
+   * The document's pages or slides, read reactively, for a page that lists them itself;
+   * null while they are still loading. Without it, the page is not told them.
    */
   pagesOf?: (document: Document) => EmbeddedPages | null
   /**

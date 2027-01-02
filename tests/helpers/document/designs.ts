@@ -23,9 +23,11 @@ export function design(names: string[], from?: SceneGraph) {
   return graph
 }
 
-function copyOf(from: SceneGraph): SceneGraph {
+/** `from` read again: the same layers under the same IDs. */
+export function copyOf(from: SceneGraph): SceneGraph {
   const graph = new SceneGraph()
   graph.rootId = from.rootId
+  graph.documentKind = from.documentKind
   graph.nodes = new Map([...from.nodes].map(([id, node]) => [id, structuredClone(node)]))
   return graph
 }

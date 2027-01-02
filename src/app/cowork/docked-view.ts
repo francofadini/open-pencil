@@ -7,13 +7,16 @@ import { shallowRef } from 'vue'
 
 import type { Editor } from '@open-pencil/core'
 import type { ViewportTransform } from '@open-pencil/core/geometry'
+import type { Vector } from '@open-pencil/scene-graph/primitives'
 
 /** The part of an editor the view is kept through. */
 export type DockedEditor = Pick<
   Editor,
+  | 'centerOn'
   | 'getViewportSize'
   | 'onEditorEvent'
   | 'pan'
+  | 'screenToCanvas'
   | 'setViewportSize'
   | 'state'
   | 'viewportFitted'
@@ -82,6 +85,21 @@ export function followDockedView(store: DockedEditor): DockedView {
     judge()
   })
   return view
+}
+
+/**
+ * Runs `change`, which may move the view, and puts it back over what it showed: `change` returns
+ * how far that went on the page. A view still fitted counts as fitted after it.
+ */
+export function keepDockedView(store: DockedEditor, change: () => Vector): void {
+  const view = followDockedView(store)
+  const { width, height } = store.getViewportSize()
+  const centre = store.screenToCanvas(width / 2, height / 2)
+  const { zoom } = store.state
+  place(view, () => {
+    const moved = change()
+    store.centerOn(centre.x + moved.x, centre.y + moved.y, zoom)
+  })
 }
 
 /** Records that the view was just fitted on a layer, which `fit` does again. */

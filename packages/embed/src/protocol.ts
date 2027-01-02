@@ -32,7 +32,7 @@ export const OPEN_INTERRUPTED = 'interrupted'
 /** The error `exportAs` answers when what it would take, the selection or the page, is empty. */
 export const NOTHING_TO_EXPORT = 'nothing-to-export'
 
-/** The error `showPage` answers for an ID that is no page of the document shown. */
+/** The error `showPage` answers for an ID that is no page, or slide, of the document shown. */
 export const PAGE_NOT_FOUND = 'page-not-found'
 
 /** A request's arguments and the answer it expects. */
@@ -96,7 +96,10 @@ export const frameMethods = {
     }),
     result: noResultSchema
   },
-  /** Shows the page `id` of the document in front, fitted; refused with `PAGE_NOT_FOUND`. */
+  /**
+   * Shows the page `id` of the document in front, or in a presentation the slide `id`, fitted;
+   * refused with `PAGE_NOT_FOUND`.
+   */
   showPage: { params: v.object({ id: v.string() }), result: noResultSchema },
   /** Keeps `height` pixels of the page's bottom clear for the app's message box floating there. */
   chatRoom: { params: v.object({ height: v.number() }), result: noResultSchema },
@@ -177,12 +180,14 @@ export const frameEvents = {
   /** The open document's edits are, or are no longer, unsaved. */
   edited: v.object({ edited: v.boolean(), key: keySchema }),
   /**
-   * The pages of the document shown and the one on screen, once it opens and each time either
-   * changes; a frame with a page list of its own does not say it.
+   * The pages of the document shown, or a presentation's slides (`kind`), and the one on screen,
+   * once it opens and each time either changes; a frame with a page list of its own does not say
+   * it. A presentation left without slides has none, and an empty `current`.
    */
   pages: v.object({
     pages: v.array(v.object({ id: v.string(), name: v.string() })),
     current: v.string(),
+    kind: v.picklist(['pages', 'slides']),
     key: keySchema
   }),
   /**

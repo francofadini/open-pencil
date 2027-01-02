@@ -53,7 +53,7 @@ with `{ openpencil: 1, reply: id, result }` or `{ ..., error }`; events are
 | `connect` | `{}` | Answers once the frame listens. |
 | `open` | `{ file: File, save?: boolean, key?: string, node?: string, discard?: boolean \| 'exported' }` | Opens the file. With `key` (cowork: the project-relative path, e.g. `.canvas/flyer.fig`) the document gets its own hidden tab; opening a key already open only shows it (the file is not read again), so the page may send an empty `File` then; an empty file for a key the frame does not have open (after a reload, say) is refused with the error `not-open` (`DOCUMENT_NOT_OPEN`, the `EmbedRequestError`'s `message`): send the real file. With `dock=chat` a file sent for a key already open is read again, or refused with `unsaved-edits` when the person's edits were kept instead, which `discard` drops ([With the chat docked below](#with-the-chat-docked-below)). With `save`, its saves go to the page's `save`, and keyed documents autosave about 3 s after the last edit. `node` is a layer to show ([Opening on a layer](#opening-on-a-layer)). |
 | `create` | `{ kind: 'design' \| 'board' \| 'slides', name: string, key?: string }` | A blank document of that kind called `name`, kept by the page; the frame calls `save` with its first file at once. A key already open is only shown. |
-| `showPage` | `{ id: string }` | Only with `dock=chat`: shows that page of the document in front, fitted. An id that is not one of its pages is refused with the error `page-not-found` (`PAGE_NOT_FOUND`). |
+| `showPage` | `{ id: string }` | Only with `dock=chat`: shows that page of the document in front, or in a presentation that slide, fitted. Takes an id from the last `pages`; any other, such as a presentation's page, is refused with the error `page-not-found` (`PAGE_NOT_FOUND`). |
 | `chatRoom` | `{ height: number }` | Only with `dock=chat`: how many pixels of the page's bottom the app's message box floats over ([With the chat docked below](#with-the-chat-docked-below)). |
 | `setTool` | `{ tool: 'hand' \| 'comment' }` | Only with `dock=chat`: switches the active tool between panning (`hand`) and leaving comments (`comment`). |
 | `close` | `{ key: string }` | Closes that document's tab without saving. |
@@ -72,7 +72,7 @@ with `{ openpencil: 1, reply: id, result }` or `{ ..., error }`; events are
 | event `ready` | `{}` | The frame started listening (connect again). |
 | event `opened` | `{ name: string, key?: string }` | A document is shown. |
 | event `edited` | `{ edited: boolean, key?: string }` | That document has, or no longer has, unsaved edits. |
-| event `pages` | `{ pages: [{ id: string, name: string }], current: string, key?: string }` | Only with `dock=chat`: the pages of the document in front, in order, and the one on screen. |
+| event `pages` | `{ pages: [{ id: string, name: string }], current: string, kind: 'pages' \| 'slides', key?: string }` | Only with `dock=chat`: the pages of the document in front, in order, and the one on screen; for a presentation (`kind: 'slides'`) its slides, in the deck's order. |
 | event `tool` | `{ tool: 'hand' \| 'comment' }` | Only with `dock=chat`: the active tool of the document in front, once a document opens and each time it changes. |
 | event `openBrandKit` | `{}` | The person clicked "Open the Brand Kit" in the Brand Kit tab. |
 
@@ -148,12 +148,17 @@ nothing in this section applies.
 - `pages` is sent once a document is open (after `opened`), when another comes to the front, and
   when pages are added, removed, renamed, or reordered, or another is shown. It is not repeated
   when nothing changed, such as after an `open` of the document already in front, so keep the last
-  one by `key`. In a presentation it lists pages, not slides.
+  one by `key`.
+- In a presentation `pages` has `kind: 'slides'` and lists every slide, also the ones presenting
+  skips, as they are added, removed, or reordered. A slide's `name` is its number in the deck, `-`
+  when skipped, so show your own. `current` is the slide on screen, whatever put it there, such as
+  an `open` with `node`; the first one while the whole deck shows; and `""` with an empty `pages`
+  when the deck has no slides. Showing a slide is not an edit: no `edited`, no `save`.
 - When the file changed on the computer, send `open` again with the same `key` and the new file,
   without `close` first, which would forget the view. The document changes in place, without a
-  loading screen: the page on screen (by id), the zoom, the position, and a comment being written
-  stay. If that page is gone, the first one shows, fitted. With `node` it then goes to that layer.
-  An empty file only shows the document, as ever.
+  loading screen: the page or slide on screen (by id), the zoom, the position, and a comment being
+  written stay. If that page or slide is gone, the first one shows, fitted. With `node` it
+  then goes to that layer. An empty file only shows the document, as ever.
 - `open` with a real file for the document already open answers `{}` only once that file is what is
   on screen, and counts it as saved. An edit made from then on is the person's: `edited: true`
   follows, also when it lands before the answer, so look at the last `edited` when `{}` arrives.

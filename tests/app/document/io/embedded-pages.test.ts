@@ -21,7 +21,7 @@ describe('a page that lists the document’s pages itself', () => {
         shownPages.set(document, shallowRef<EmbeddedPages | null>(null))
         options?.onDocumentReady?.(document)
         await settle()
-        setPages(document, { pages: [{ id: '0:1', name: 'Cover' }], current: '0:1' })
+        setPages(document, { pages: [{ id: '0:1', name: 'Cover' }], current: '0:1', kind: 'pages' })
         return document
       },
       reload: async (_document, file) => {
@@ -49,10 +49,10 @@ describe('a page that lists the document’s pages itself', () => {
     expect(heard).toEqual(['a: Cover @ 0:1'])
 
     const [document] = documents()
-    setPages(document, { pages: [{ id: '0:1', name: 'Cover' }], current: '0:1' })
+    setPages(document, { pages: [{ id: '0:1', name: 'Cover' }], current: '0:1', kind: 'pages' })
     setPages(document, null)
     await settle()
-    setPages(document, { pages: [{ id: '0:1', name: 'Cover' }], current: '0:1' })
+    setPages(document, { pages: [{ id: '0:1', name: 'Cover' }], current: '0:1', kind: 'pages' })
     await settle()
     expect(heard).toHaveLength(1)
 
@@ -61,7 +61,8 @@ describe('a page that lists the document’s pages itself', () => {
         { id: '0:1', name: 'Cover' },
         { id: '0:2', name: 'Map' }
       ],
-      current: '0:2'
+      current: '0:2',
+      kind: 'pages'
     })
     await settle()
     expect(heard.slice(1)).toEqual(['a: Cover, Map @ 0:2'])
@@ -73,7 +74,7 @@ describe('a page that lists the document’s pages itself', () => {
     await open('b')
     await settle()
     const [first] = documents()
-    setPages(first, { pages: [{ id: '0:1', name: 'Renamed' }], current: '0:1' })
+    setPages(first, { pages: [{ id: '0:1', name: 'Renamed' }], current: '0:1', kind: 'pages' })
     await settle()
     expect(heard).toEqual(['a: Cover @ 0:1', 'b: Cover @ 0:1'])
     await open('a', '')
